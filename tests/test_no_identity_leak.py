@@ -411,37 +411,19 @@ MIEN_TRU = {
     # Ghi công tác giả + định tuyến review trên GitHub: đúng chức năng của hai file này.
     ("LICENSE", "ten-nguoi"): 1,
     (".github/CODEOWNERS", "handle"): 8,
-    # Trang giới thiệu repo (GitHub Pages của chính chủ) + ảnh og của nó.
-    ("docs/index.html", "ten-mien"): 8,
-    ("docs/index.html", "handle"): 8,
+    # Trang giới thiệu repo: dòng tên tác giả.
     ("docs/index.html", "ten-nguoi"): 1,
-    ("docs/og-image.svg", "ten-mien"): 1,
     # Ghi công tác giả + URL repo trong manifest phát hành: host (Claude, Codex) hiển thị
     # đúng hai trường này khi người dùng xem plugin — đúng chức năng, như LICENSE.
     (".claude-plugin/plugin.json", "ten-nguoi"): 1,
-    (".claude-plugin/plugin.json", "handle"): 2,
     (".claude-plugin/marketplace.json", "ten-nguoi"): 1,
     (".codex-plugin/plugin.json", "ten-nguoi"): 1,
-    (".codex-plugin/plugin.json", "handle"): 2,
-    ("pyproject.toml", "handle"): 1,
-    # URL repo công khai — nguồn DUY NHẤT mà hướng dẫn cài bảo agent tin (clone, kiểm
-    # `git remote -v`, đọc INSTALL.md thô). Bỏ nó đi là bỏ luôn phép kiểm nguồn.
-    ("INSTALL.md", "handle"): 8,
-    ("README.md", "handle"): 4,         # +2: GitHub trong mục Tác giả
-    # Bản chép ĐÚNG prompt của INSTALL.md (cổng test_install_docs giữ nguyên văn):
-    # START-HERE = prompt VI (2 URL); trang /install/ = 2 prompt × 2 URL + link INSTALL,
-    # START-HERE, troubleshooting trên GitHub.
-    ("START-HERE.md", "handle"): 2,
-    ("docs/install/index.html", "handle"): 7,
+    # URL repo công khai giờ ở tổ chức OPC-VN (05/12): không còn khớp khoá handle/tên miền
+    # cá nhân, nên INSTALL, START-HERE, README, trang /install/ không cần miễn trừ.
     # Dòng Copyright của repo trong NOTICE — cùng chức năng với LICENSE.
     ("NOTICE", "ten-nguoi"): 2,         # +1: dòng Author
     # Tên đầy đủ, website, GitHub của tác giả: chủ dự án chủ động công khai (18/10) ở khối
     # author/owner của manifest, NOTICE và mục Tác giả của README. Đếm chính xác từng file.
-    ("NOTICE", "ten-mien"): 1,
-    (".claude-plugin/plugin.json", "ten-mien"): 1,
-    (".claude-plugin/marketplace.json", "ten-mien"): 1,
-    (".codex-plugin/plugin.json", "ten-mien"): 1,
-    ("README.md", "ten-mien"): 1,
     ("README.md", "ten-nguoi"): 1,
     # Hồ sơ giọng của chính chủ, và các file trỏ tới TÊN FILE đó. Đổi tên file hồ sơ
     # giọng là việc của đợt docs (P2-G5): nó kéo theo README + 5 chỗ tham chiếu.
