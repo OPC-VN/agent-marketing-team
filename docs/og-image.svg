@@ -34,7 +34,7 @@
 
   <g font-family="JetBrains Mono, Consolas, monospace" font-size="24">
     <text x="96" y="556" fill="#5b8cff" font-weight="600">MIT License</text>
-    <text x="1104" y="556" fill="#727984" text-anchor="end">ducnguyen.vn/agent-marketing-team</text>
+    <text x="1104" y="556" fill="#727984" text-anchor="end">agent-marketing-team</text>
   </g>
   <line x1="96" y1="516" x2="1104" y2="516" stroke="#282c34" stroke-width="2"/>
 </svg>
