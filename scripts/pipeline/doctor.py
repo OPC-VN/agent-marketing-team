@@ -259,20 +259,23 @@ def _kham_duong_clone(so: So, repo: Path | None) -> None:
 
 
 def _kham_tram_opcos(so: So, nguon: str, che_do: str | None = None) -> None:
-    """Check `opcos-station`: biến vắng/rỗng ⇒ im. Có và `<biến>/marketing` mang dấu trạm mà
+    """Check `opcos-station`: biến vắng/rỗng ⇒ im. Đích OpcOS mang dấu trạm mà
     nguồn hiện tại là `workspaces`/`workspace`/`default` ⇒ nhắc lệnh `init`. Có mà chưa mang dấu ⇒ một dòng
     ghi đường đã thử. Nguồn đã là biến trạm/`--station` ⇒ im. Người dùng ĐÃ chọn embedded
     (`studio.local.json: mode`) ⇒ im: tên nhúng không còn được ghi nhận là nguồn `studio.local.json`
     (nó đi qua bộ phân giải nhúng), nên phải nhìn chế độ chứ không nhìn nguồn."""
+    if che_do == "embedded":
+        return
     d = SP.goc_opcos()
-    if d is None or che_do == "embedded":
+    if d is None:
         return
     bien, goc = d
-    tram = SP.tram_opcos()
-    if tram is None:
-        so.nhac(f"OPCOS_WORKSPACES={bien}: {goc} chưa là trạm (không có {SP.SO_KENH}) — "
+    tram = Path(goc)
+    if not (tram / SP.SO_KENH).is_file():
+        nguon_opcos = f"OPCOS_WORKSPACES={bien}" if bien else "OPCOS_ROOT"
+        so.nhac(f"{nguon_opcos}: {goc} chưa là trạm (không có {SP.SO_KENH}) — "
                 "bỏ qua, không ảnh hưởng.")
-    elif che_do != "embedded" and nguon in (SP.WORKSPACE, SP.WORKSPACE_CU, "default"):
+    elif nguon in (SP.WORKSPACE, SP.WORKSPACE_CU, "default"):
         so.nhac(f"máy có trạm OpcOS {tram} nhưng trạm đang dùng là {nguon}. Muốn dùng trạm "
                 f"OpcOS: `python scripts/pipeline/init_station.py --mode separate --station {tram}`.")
 

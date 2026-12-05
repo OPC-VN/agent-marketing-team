@@ -300,11 +300,8 @@ def _link_or_reparse(st):
 
 
 def goi_y_dich(repo: Path) -> Path | None:
-    """Đích GỢI Ý (người dùng vẫn được chọn khác): `<OPCOS_WORKSPACES>/marketing` khi biến có,
-    luôn là đường tuyệt đối. Không có biến thì KHÔNG gợi ý (None): đoán từ vị trí của repo là
-    sai khi clone nằm trong một repo git khác — nội dung sẽ bị dời vào cây repo đó.
-    Biến chỉ đọc từ môi trường thật, qua đúng một điểm đọc (`SP.goc_opcos`)."""
-    d = SP.goc_opcos("marketing")
+    """Gợi ý đích từ bộ phân giải OpcOS khi môi trường có cấu hình OpcOS."""
+    d = SP.goc_opcos()
     return Path(d[1]).resolve() if d else None
 
 

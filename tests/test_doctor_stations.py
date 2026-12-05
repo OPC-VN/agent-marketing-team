@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from test_opcos_station import OPCOS_STATION, dat_opcos_gia
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 sys.path.insert(0, str(ROOT / "scripts" / "pipeline"))
@@ -482,10 +484,10 @@ def test_hang_duong_tracked_KHONG_ngan_hon_thuc_te():
 # ── check `opcos-station` (OPCOS_WORKSPACES) ─────────────────────────────
 
 def test_doctor_hints_init_when_opcos_station_unused(may, repo_gia, tmp_path, monkeypatch):
-    ws = tmp_path / "ws" / "marketing"
+    ws = tmp_path / "ws" / OPCOS_STATION
     ws.mkdir(parents=True)
     (ws / "CHANNELS.md").write_text("x", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     monkeypatch.delenv("MARKETING_STUDIO_DATA")             # nguồn rơi về `default`
     kq = DR.kham()
     dong = [x for x in kq["warn"] + kq["info"] if "init_station.py --mode separate --station" in x]
@@ -493,17 +495,17 @@ def test_doctor_hints_init_when_opcos_station_unused(may, repo_gia, tmp_path, mo
 
 
 def test_doctor_silent_when_station_env_set(may, tmp_path, monkeypatch):
-    ws = tmp_path / "ws" / "marketing"
+    ws = tmp_path / "ws" / OPCOS_STATION
     ws.mkdir(parents=True)
     (ws / "CHANNELS.md").write_text("x", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = DR.kham()                                           # MARKETING_STUDIO_DATA đã đặt (may)
     assert not [x for x in kq["warn"] + kq["info"] if "OPCOS_WORKSPACES" in x or "--station" in x]
 
 
 def test_doctor_notes_opcos_dir_without_marker(may, tmp_path, monkeypatch):
-    (tmp_path / "ws" / "marketing").mkdir(parents=True)
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = DR.kham()
     dong = [x for x in kq["warn"] + kq["info"] if "OPCOS_WORKSPACES" in x]
     assert len(dong) == 1 and str(tmp_path / "ws") in dong[0] and "chưa là trạm" in dong[0]

@@ -17,7 +17,7 @@ Trạm là một KHÁI NIỆM, không phải một đường dẫn cố định.
                là thấy hết". MẶC ĐỊNH và là khuyến nghị cho người mới. Cùng tên thư mục
                `workspaces` với khi cài cùng OpcOS; khác ở chỗ nằm trong repo (đã là của riêng
                repo này nên không cần thêm tầng `marketing`) chứ không nằm trong
-               `OPCOS_WORKSPACES` (ở đó trạm là `<biến>/marketing`).
+               gốc workspaces của OpcOS (ở đó vị trí lấy từ `ws-resolve station`).
     separate   trạm ngoài repo (thư mục người dùng chọn), biến đặt
                ở cấp user, bí mật ở kho secret của máy — cho người nhiều máy, hoặc repo
                public của chính họ.
@@ -57,11 +57,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import md_io  # noqa: E402
+import studio_contract as SC  # noqa: E402
 
 MOC_KENH = "channel.yml"
 MOC_CHIEN_DICH = "campaign.md"
@@ -226,23 +228,42 @@ def duong_nguoi_go(s) -> str:
     return s
 
 
-def goc_opcos(ten: str = "marketing") -> tuple[str, str] | None:
-    """Điểm đọc DUY NHẤT của `OPCOS_WORKSPACES`: `(giá trị biến, đường tuyệt đối <biến>/<ten>)`,
-    hoặc None khi biến vắng/rỗng. Chỉ đọc `os.environ` — KHÔNG đọc `.env` của repo. Không kiểm
-    thư mục có tồn tại hay không (việc của `tram_opcos`). `tram_opcos` và `doctor` cùng gọi."""
+def goc_opcos() -> tuple[str, str] | None:
+    """Trả giá trị OPCOS_WORKSPACES (có thể rỗng) và đường trạm từ bộ phân giải OpcOS."""
     bien = (os.environ.get("OPCOS_WORKSPACES") or "").strip()
-    if not bien:
+    goc = (os.environ.get("OPCOS_ROOT") or "").strip()
+    if not (goc or bien):
         return None
-    return bien, os.path.abspath(os.path.join(os.path.expanduser(bien), ten))
+
+    goc = Path(goc).expanduser() if goc else Path(os.path.abspath(os.path.expanduser(bien))).parent
+    resolver = goc / "system" / "operations" / "lib" / "ws_resolve.py"
+    if not resolver.is_file():
+        raise SC.ContractError(f"WS_BAD_CONFIG: không thấy bộ phân giải OpcOS tại {resolver}")
+    manifest = Path(__file__).resolve().parents[2] / "workspace.station.json"
+    try:
+        result = subprocess.run(
+            [sys.executable, str(resolver), "station", "agent-marketing-team",
+             "--manifest", str(manifest)],
+            capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+    except OSError as e:
+        raise SC.ContractError(f"WS_BAD_CONFIG: không chạy được {resolver}: {e}") from e
+    if result.returncode:
+        # Giữ nguyên dòng chẩn đoán của bộ phân giải bên dưới tiêu đề lỗi của CLI.
+        loi = SC.ContractError("\n" + result.stderr.removesuffix("\n"))
+        loi.code = result.returncode
+        raise loi
+    if result.stderr:
+        sys.stderr.write(result.stderr)
+    duong = result.stdout.splitlines()
+    if len(duong) != 1 or not Path(duong[0]).is_absolute():
+        raise SC.ContractError(f"WS_BAD_CONFIG: {resolver} không trả về một dòng đường dẫn tuyệt đối")
+    return bien, duong[0]
 
 
-def tram_opcos(ten: str = "marketing") -> Path | None:
-    """`<OPCOS_WORKSPACES>/<ten>` khi biến có, khác rỗng và thư mục đó **mang dấu trạm**
-    (`CHANNELS.md`); không thì None. Tuỳ chọn tích hợp OpcOS.
-
-    `doctor` (nhắc) gọi hàm này; `init` đọc biến qua `goc_opcos` và tự kiểm dấu. `resolve_station()` KHÔNG BAO GIỜ
-    gọi: biến này không được tự đổi trạm của ai. Không tạo, không ghi, không cảnh báo."""
-    d = goc_opcos(ten)
+def tram_opcos() -> Path | None:
+    """Trả trạm OpcOS nếu đường đã phân giải mang dấu trạm (`CHANNELS.md`)."""
+    d = goc_opcos()
     return Path(d[1]) if d and (Path(d[1]) / SO_KENH).is_file() else None
 
 

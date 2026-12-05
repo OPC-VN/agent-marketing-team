@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from test_opcos_station import OPCOS_STATION, dat_opcos_gia
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 sys.path.insert(0, str(ROOT / "scripts" / "pipeline"))
@@ -154,17 +156,17 @@ def _inject_config_write_error(monkeypatch, repo, callback=None, opaque=False):
 # ── gợi ý đích ────────────────────────────────────────────────────────────────────────
 
 def test_goi_y_la_opcos_workspaces_marketing_khi_co_bien(repo_git, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "kho-ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "kho-ws"))
     g = ST.goi_y_dich(repo_git)
-    assert g == (tmp_path / "kho-ws" / "marketing").resolve()
+    assert g == (tmp_path / "kho-ws" / OPCOS_STATION).resolve()
     assert g.is_absolute()
 
 
 def test_goi_y_bien_tuong_doi_van_ra_duong_tuyet_doi(repo_git, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("OPCOS_WORKSPACES", "tuong-doi")
+    dat_opcos_gia(monkeypatch, tmp_path, "tuong-doi")
     g = ST.goi_y_dich(repo_git)
-    assert g.is_absolute() and g == (tmp_path / "tuong-doi" / "marketing").resolve()
+    assert g.is_absolute() and g == (tmp_path / "tuong-doi" / OPCOS_STATION).resolve()
 
 
 def test_khong_co_bien_thi_KHONG_goi_y_gi_ca(repo_git):
@@ -190,7 +192,7 @@ def test_clone_nam_trong_repo_git_khac_khong_bi_goi_y_vao_cay_do(tmp_path, monke
 def test_khong_bao_gio_goi_y_thu_muc_trong_nha(repo_git, tmp_path, monkeypatch):
     nha = str(Path(SP.os.path.expanduser("~")))
     assert ST.goi_y_dich(repo_git) is None
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     assert not str(ST.goi_y_dich(repo_git)).startswith(nha) or str(tmp_path).startswith(nha)
 
 
@@ -245,10 +247,10 @@ def test_bien_chi_doc_tu_moi_truong_that_khong_doc_env_cua_repo(repo_git, tmp_pa
 # ── tương tác: hỏi rồi mới dời ────────────────────────────────────────────────────────
 
 def test_tuong_tac_enter_nhan_goi_y_roi_y_thi_doi(repo_git, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     ask = _tra_loi("", "y")
     kq = ST.migrate_sang_separate(kho_secret=str(tmp_path / "kho"), ask=ask)
-    dich = (tmp_path / "ws" / "marketing").resolve()
+    dich = (tmp_path / "ws" / OPCOS_STATION).resolve()
     assert Path(kq["station"]) == dich
     assert (dich / "kenh-cua-toi" / "channel.yml").is_file()
     assert not (repo_git / SP.WORKSPACE).exists()
@@ -257,7 +259,7 @@ def test_tuong_tac_enter_nhan_goi_y_roi_y_thi_doi(repo_git, tmp_path, monkeypatc
 
 
 def test_tuong_tac_cho_thay_so_file_va_dung_luong(repo_git, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     ws = repo_git / SP.WORKSPACE
     n = sum(1 for p in ws.rglob("*") if p.is_file())
     ask = _tra_loi("", "n")
@@ -268,7 +270,7 @@ def test_tuong_tac_cho_thay_so_file_va_dung_luong(repo_git, tmp_path, monkeypatc
 
 
 def test_tuong_tac_tra_loi_khong_thi_khong_dung_gi(repo_git, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     (repo_git / ".env").write_text("A=1\n", encoding="utf-8")
     for cau in ("n", "", "N", "co"):
         with pytest.raises(SC.ContractError):
@@ -280,7 +282,7 @@ def test_tuong_tac_tra_loi_khong_thi_khong_dung_gi(repo_git, tmp_path, monkeypat
 
 
 def test_tuong_tac_nguoi_dung_go_duong_khac_thay_goi_y(repo_git, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     khac = tmp_path / "toi-chon"
     kq = ST.migrate_sang_separate(kho_secret=str(tmp_path / "kho"), ask=_tra_loi(str(khac), "y"))
     assert Path(kq["station"]) == khac.resolve()
@@ -309,7 +311,7 @@ def test_tuong_tac_dich_khong_rong_van_bi_tu_choi_truoc_khi_hoi_xac_nhan(repo_gi
 # ── không tương tác: bắt buộc --station ───────────────────────────────────────────────
 
 def test_khong_tuong_tac_thieu_station_la_ma_2_va_chua_dung_gi(repo_git, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     with pytest.raises(SC.ContractError, match="--station") as e:
         ST.migrate_sang_separate(kho_secret=str(tmp_path / "kho"), non_interactive=True)
     assert e.value.code == SC.CONTRACT_ERROR == 2
@@ -318,7 +320,7 @@ def test_khong_tuong_tac_thieu_station_la_ma_2_va_chua_dung_gi(repo_git, tmp_pat
 
 def test_stdin_khong_phai_terminal_cung_la_ma_2(repo_git, tmp_path, monkeypatch):
     """Dưới pytest stdin không phải terminal: không khai `--station` thì không được đoán."""
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     with pytest.raises(SC.ContractError, match="--station"):
         ST.migrate_sang_separate(kho_secret=str(tmp_path / "kho"))
     assert _nguyen_ven(repo_git) and not (tmp_path / "ws").exists()

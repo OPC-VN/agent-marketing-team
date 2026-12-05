@@ -27,10 +27,10 @@ cho MỌI script về sau.
    giọng/video: viết bài và đăng là LÕI, chạy được ngay sau bước này. Lời đề nghị cài hai
    trạm kia đến sau, đúng lúc một bước chạm tới chúng (`scripts/lib/voice.py`).
 2. **Không có người trả lời thì không đoán.** `stdin` không phải terminal (CI, tác vụ theo lịch,
-   pipe) và máy KHÔNG đặt `OPCOS_WORKSPACES` ⇒ in bảng lựa chọn ra stderr rồi thoát **mã 2**,
+   pipe) và máy không đặt `OPCOS_ROOT` hay `OPCOS_WORKSPACES` ⇒ in bảng lựa chọn ra stderr rồi thoát **mã 2**,
    chưa ghi một byte nào. Đoán hộ ở đây là dựng trạm sai chỗ, và người dùng chỉ phát hiện ra sau
-   khi đã viết vài bài. Máy ĐÃ đặt `OPCOS_WORKSPACES` thì chỗ đặt trạm không còn là điều phải đoán:
-   `--yes` hoặc chạy không người ra thẳng `<biến>/marketing` (in một dòng nêu đường) — cùng hành
+   khi đã viết vài bài. Máy có cấu hình OpcOS thì `--yes` hoặc chạy không người dùng đường do
+   `ws-resolve station` trả về (in một dòng nêu đường) — cùng hành
    vi với `voice-studio init` và `video-studio init`. Riêng khi `<repo>/workspaces` (hoặc
    `<repo>/workspace` cũ) ĐÃ mang dấu trạm mà chưa ghi lựa chọn: dữ liệu có sẵn thắng biến,
    `--yes`/không người GIỮ trạm đó (mã 0, một dòng nêu cách dời sau); có người thì hỏi giữ/chuyển.
@@ -38,7 +38,7 @@ cho MỌI script về sau.
    Hai nguồn sự thật cho cùng một repo là cách mất dữ liệu êm nhất. Đây cũng là thứ bảo vệ
    máy đang chạy lịch thật. Bộ cài MỚI không bao giờ tạo thư mục `workspace/` (số ít); nếu
    bản cài cũ để lại nó (mang `CHANNELS.md`) thì nó vẫn được nhận và được nhắc đổi tên.
-   Ngoại lệ duy nhất: máy đặt `OPCOS_WORKSPACES` và `<repo>/workspaces` đã mang dữ liệu mà chưa
+   Ngoại lệ duy nhất: máy có cấu hình OpcOS và `<repo>/workspaces` đã mang dữ liệu mà chưa
    chọn lần nào — dữ liệu có sẵn thắng (xem điểm 2), kể cả khi có thêm biến của trạm giọng/video.
 
 Chạy lại an toàn: không đè file đã có, không xoá gì.
@@ -109,7 +109,7 @@ Không có đường mặc định ở thư mục nhà — chỗ nào cũng ph�
 # không có lựa chọn [1]/[2]: trạm nằm trong repo thì chạy lại với `--mode embedded`.
 CAU_HOI_DUONG_DE_XUAT = """\
 Trạm nội dung (separate) sẽ đặt ở đâu?
-Đề xuất (từ OPCOS_WORKSPACES={bien}): {duong}
+Đề xuất (từ {nguon}): {duong}
 Enter = nhận đề xuất; hoặc nhập đường dẫn khác. (Muốn trạm nằm trong repo: dừng lại và chạy
 lại với --mode embedded. --yes hoặc không có người thì cũng ra đúng trạm đề xuất.)
 """
@@ -193,7 +193,7 @@ def _reject_bare_choice(go: str) -> None:
 
 
 def _kiem_bien_opcos(dx) -> None:
-    """`OPCOS_WORKSPACES` hoặc `<biến>/marketing` là một FILE: lỗi cấu hình (mã 2), nêu TÊN BIẾN,
+    """`OPCOS_WORKSPACES` hoặc đích từ bộ phân giải là một FILE: lỗi cấu hình (mã 2), nêu TÊN BIẾN,
     TRƯỚC mọi `mkdir` — không để `OSError` của hệ điều hành lọt ra thành mã 1."""
     if os.name == "nt":              # ký tự Windows cấm trong tên (trừ tiền tố `\?\`): từ chối ngay, một dòng
         con_lai = os.path.splitdrive(dx[0])[1]      # bỏ ổ đĩa / tiền tố đường dài / UNC trước khi soát ký tự cấm
@@ -203,31 +203,36 @@ def _kiem_bien_opcos(dx) -> None:
                 f"OPCOS_WORKSPACES={dx[0]} chứa ký tự không dùng được trong đường dẫn ({' '.join(xau)}). "
                 "Đây là lỗi cấu hình: sửa hoặc gỡ biến rồi chạy lại (hoặc dùng --station <thư mục>). "
                 "Chưa ghi gì.")
-    if Path(os.path.expanduser(dx[0])).is_file():
+    goc = Path(os.path.expanduser(dx[0])) if dx[0] else None
+    if goc is not None and goc.is_file():
         raise SC.ContractError(
             f"OPCOS_WORKSPACES={dx[0]} đang là một FILE, không phải thư mục. Đây là lỗi cấu hình: "
             "sửa hoặc gỡ biến rồi chạy lại (hoặc dùng --station <thư mục>). Chưa ghi gì.")
-    if (Path(os.path.expanduser(dx[0])) / SP.SO_KENH).is_file():
+    if goc is not None and (goc / SP.SO_KENH).is_file():
         raise SC.ContractError(
             f"OPCOS_WORKSPACES={dx[0]} đã là một trạm (có {SP.SO_KENH}), trong khi nó phải là thư mục "
-            "CHỨA các trạm — dựng thêm marketing bên trong sẽ thành trạm lồng trạm. Trỏ biến vào "
+            "CHỨA các trạm — dựng thêm một trạm bên trong sẽ thành trạm lồng trạm. Trỏ biến vào "
             "thư mục gốc chứa các trạm (hoặc gỡ biến, hoặc dùng --station <thư mục>). Chưa ghi gì.")
     p = Path(dx[1])
-    while True:                      # `<biến>/marketing` hoặc một thư mục cha còn thiếu nằm dưới một FILE
+    while True:                      # Đích hoặc một thư mục cha còn thiếu nằm dưới một FILE
         if p.is_file():
             raise SC.ContractError(
-                f"{p} (từ OPCOS_WORKSPACES={dx[0]}) đang là một FILE, không phải thư mục. Đây là lỗi "
+                f"{p} (từ {_nguon_opcos(dx)}) đang là một FILE, không phải thư mục. Đây là lỗi "
                 "cấu hình: sửa hoặc gỡ biến rồi chạy lại (hoặc dùng --station <thư mục>). Chưa ghi gì.")
         if p.exists() or p.parent == p:
             break
         p = p.parent
 
 
-def chon_duong_separate(ask=None, non_interactive=False, yes=False, hoi_xac_nhan=False):
+def _nguon_opcos(dx) -> str:
+    return f"OPCOS_WORKSPACES={dx[0]}" if dx[0] else "OPCOS_ROOT"
+
+
+def chon_duong_separate(dx, ask=None, non_interactive=False, yes=False, hoi_xac_nhan=False):
     """-> (đường trạm tuyệt đối, lý do) cho `separate` khi chưa ai chỉ đường. KHÔNG có đường
     mặc định ở thư mục nhà.
 
-    · Có `OPCOS_WORKSPACES`: đề xuất `<biến>/marketing` (kể cả khi thư mục chưa mang dấu trạm).
+    · Có cấu hình OpcOS: đề xuất đường do bộ phân giải trả về, kể cả khi chưa mang dấu trạm.
       Có người ⇒ hỏi xác nhận/đổi; không có người ⇒ dùng luôn (biến đã là lời khai tường minh)
       và in đúng một dòng. Trạm OpcOS ĐÃ mang dấu và `hoi_xac_nhan=False` (đường `--mode
       separate`) ⇒ dùng thẳng, 0 câu, 0 dòng; luồng tương tác không `--mode` truyền
@@ -238,27 +243,27 @@ def chon_duong_separate(ask=None, non_interactive=False, yes=False, hoi_xac_nhan
       `--station`.
     `--yes` nghĩa là "đừng hỏi": nó cũng không được hỏi đường."""
     co_nguoi = not yes and (ask is not None or (not non_interactive and _co_nguoi_tra_loi()))
-    dx = SP.goc_opcos()
     if dx:
         _kiem_bien_opcos(dx)
+        nguon = _nguon_opcos(dx)
         if not hoi_xac_nhan and (Path(dx[1]) / SP.SO_KENH).is_file():
-            return Path(dx[1]), f"trạm OpcOS: OPCOS_WORKSPACES đã đặt và {dx[1]} là một trạm"
+            return Path(dx[1]), f"trạm OpcOS: {nguon} đã đặt và {dx[1]} là một trạm"
     if dx and not co_nguoi:
-        SC.log(f"[init] separate: dùng {dx[1]} (từ OPCOS_WORKSPACES={dx[0]}); "
+        SC.log(f"[init] separate: dùng {dx[1]} (từ {nguon}); "
                "muốn nơi khác: --station <đường>.")
-        return Path(dx[1]), f"OPCOS_WORKSPACES đã đặt → {dx[1]}"
+        return Path(dx[1]), f"{nguon} đã đặt → {dx[1]}"
     if not co_nguoi:
         raise SC.ContractError(
             "chế độ separate cần biết đặt trạm ở đâu và không có người trả lời: không có đường "
             "mặc định. Chạy lại với --station <thư mục> (hoặc đặt OPCOS_WORKSPACES).")
-    cau = (CAU_HOI_DUONG_DE_XUAT.format(bien=dx[0], duong=dx[1]) if dx else CAU_HOI_DUONG)
+    cau = (CAU_HOI_DUONG_DE_XUAT.format(nguon=nguon, duong=dx[1]) if dx else CAU_HOI_DUONG)
     try:
         tra = SP.duong_nguoi_go((ask or _hoi_duong_ban_phim)(cau))
     except EOFError:
         if dx:      # hết dữ liệu mà có biến = không có người: cùng đường `--yes`, mã 0 (mọi hệ điều hành)
-            SC.log(f"[init] separate: dùng {dx[1]} (từ OPCOS_WORKSPACES={dx[0]}; không đọc được câu "
+            SC.log(f"[init] separate: dùng {dx[1]} (từ {nguon}; không đọc được câu "
                    "trả lời); muốn nơi khác: --station <đường>.")
-            return Path(dx[1]), f"OPCOS_WORKSPACES đã đặt → {dx[1]} (stdin hết dữ liệu)"
+            return Path(dx[1]), f"{nguon} đã đặt → {dx[1]} (stdin hết dữ liệu)"
         raise SC.ContractError(
             "không đọc được đường trạm (stdin không có người). Chạy lại với --station <thư mục>.")
     if not tra:
@@ -266,7 +271,7 @@ def chon_duong_separate(ask=None, non_interactive=False, yes=False, hoi_xac_nhan
             raise SC.ContractError(
                 "chưa nhập đường trạm nên dừng, chưa ghi gì. Chạy lại và nhập đường, hoặc dùng "
                 "--station <thư mục>.")
-        return Path(dx[1]), f"người dùng nhận đề xuất từ OPCOS_WORKSPACES → {dx[1]}"
+        return Path(dx[1]), f"người dùng nhận đề xuất từ {nguon} → {dx[1]}"
     if dx:
         _reject_bare_choice(tra)
     return Path(os.path.abspath(os.path.expanduser(tra))), "người dùng nhập đường trạm"
@@ -327,18 +332,18 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
 
     Thứ tự ưu tiên (một dòng, cùng hình với voice/video):
 
-        --station ─► biến trạm riêng ─► lựa chọn đã ghi ─► --mode ─► (có OPCOS_WORKSPACES?)
+        --station ─► biến trạm riêng ─► lựa chọn đã ghi ─► --mode ─► (có cấu hình OpcOS?)
            trạm nhúng mang dấu, chưa ghi lựa chọn ─► GIỮ (hỏi giữ/chuyển khi có người; không hỏi khi
                                                       `--yes`/không người/EOF)
            ─► `--yes`/không người ─► trạm OpcOS (đã dấu: dùng thẳng; chưa: dựng + một dòng)
            ─► có người ─► MỘT câu nhận đường (Enter = trạm OpcOS)
-        không có OPCOS_WORKSPACES: có người ⇒ bảng [1]/[2]; `--yes` ⇒ embedded; không người ⇒ mã 2.
+        không có cấu hình OpcOS: có người ⇒ bảng [1]/[2]; `--yes` ⇒ embedded; không người ⇒ mã 2.
 
     Ctrl+C ở mọi câu hỏi **lan ra** (không bắt ở đây): biên CLI `studio_contract.run` đổi nó thành
     mã 2 một dòng. `non_interactive` = người gọi TỰ KHAI "không có ai ngồi đây": thiếu
-    `--yes`/`--mode`/`--station` mà KHÔNG có `OPCOS_WORKSPACES` thì vẫn là mã 2 (hai vỏ cài
+    `--yes`/`--mode`/`--station` khi không có cấu hình OpcOS thì vẫn là mã 2 (hai vỏ cài
     `install.ps1 -NonInteractive`, `install.sh --non-interactive` cùng đổ vào đây). `--yes` KHÔNG
-    BAO GIỜ hỏi: máy đặt `OPCOS_WORKSPACES` thì ra `<biến>/marketing`, không thì embedded
+    BAO GIỜ hỏi: máy có cấu hình OpcOS thì dùng đường đã phân giải, không thì embedded
     `<repo>/workspaces`. Muốn trạm trong repo khi máy có biến: `--mode embedded`. Không dò thư mục
     nào trong nhà người dùng."""
     repo = SP.repo_root()
@@ -346,19 +351,21 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
     co_nguoi = ask is not None or (not non_interactive and _co_nguoi_tra_loi())
     if station:
         return Choice("separate", Path(station).expanduser().resolve(), "--station")
-    dx = SP.goc_opcos()
+    ngoai = tram_ngoai_co_san()
+    co_tram_rieng = bool(ngoai and ngoai[0])
+    truoc = SP.mode(repo) if repo and not mode and not co_tram_rieng else None
+    thu_opcos = not mode and not truoc and not co_tram_rieng
+    dx = SP.goc_opcos() if thu_opcos else None
     # Ca trạm cũ có dữ liệu đứng TRƯỚC nhánh biến "anh em" (`tram_ngoai_co_san`) nhưng SAU `--station`, biến trạm riêng
     # (MARKETING_STUDIO_DATA), lựa chọn đã ghi và `--mode`; chỉ khi có OPCOS_WORKSPACES (nhánh không biến
     # — mã 2, theo thiết kế riêng của marketing — giữ nguyên).
-    if (dx and repo and not mode and not (os.environ.get("MARKETING_STUDIO_DATA") or "").strip()
-            and SP.mode(repo) is None):
+    if dx and repo:
         ca = _giu_hay_chuyen(repo, dx, yes, co_nguoi, ask_duong or _hoi_giu_chuyen_ban_phim)
         if ca:
             nhac = SP.goi_y_doi_bo_cuc(repo)
             if nhac:
                 SC.log("[init] " + nhac)
             return ca
-    ngoai = tram_ngoai_co_san()
     if ngoai:
         if mode == "embedded":
             raise SC.ContractError(
@@ -366,14 +373,15 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
                 "sẽ thành hai nguồn sự thật cho cùng một repo. Bỏ --mode để dùng trạm đó, "
                 "hoặc gỡ biến / dời trạm cũ trước.")
         if ngoai[0] is None:                 # biết "trạm ngoài" nhưng không biết ở đâu: hỏi
-            goc, ly = chon_duong_separate(ask_duong, non_interactive, yes, hoi_xac_nhan=True)
+            if not thu_opcos:
+                dx = SP.goc_opcos()
+            goc, ly = chon_duong_separate(dx, ask_duong, non_interactive, yes, hoi_xac_nhan=True)
             return Choice("separate", goc, f"nhận diện trạm có sẵn — {ngoai[1]}; {ly}")
         return Choice("separate", ngoai[0], f"nhận diện trạm có sẵn — {ngoai[1]}")
     hoi_xac_nhan = False
     if mode:
         ly_do = "--mode"
     else:
-        truoc = SP.mode(repo) if repo else None
         if truoc == "separate":
             if not str(SP.local_config(repo).get("station_path") or "").strip():
                 raise SC.ContractError(
@@ -384,14 +392,13 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
         if truoc:
             mode, ly_do = truoc, f"{SP.LOCAL_CONFIG} (lần chọn trước)"
         elif dx and (yes or not co_nguoi):
-            mode, ly_do = "separate", ("--yes + OPCOS_WORKSPACES" if yes
-                                       else "không có người + OPCOS_WORKSPACES")
+            mode, ly_do = "separate", f"{'--yes' if yes else 'không có người'} + {_nguon_opcos(dx)}"
         elif yes:
             mode, ly_do = "embedded", "--yes (nhận khuyến nghị)"
         elif dx:
             # Có người ngồi + máy đặt OPCOS_WORKSPACES: không cần bảng chế độ — đúng MỘT câu nhận đường
-            # (Enter = <biến>/marketing), kể cả khi trạm đó đã mang dấu; gõ đường khác = dùng đường đó.
-            mode, ly_do, hoi_xac_nhan = "separate", "OPCOS_WORKSPACES đã đặt", True
+            # Enter nhận đường đã phân giải, kể cả khi trạm đó đã mang dấu.
+            mode, ly_do, hoi_xac_nhan = "separate", f"{_nguon_opcos(dx)} đã đặt", True
         else:
             bang = BANG_LUA_CHON
             if ask is None:
@@ -429,7 +436,9 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
         if nhac:
             SC.log("[init] " + nhac)
         return Choice("embedded", st.resolve(), ly_do)
-    goc, ly = chon_duong_separate(ask_duong, non_interactive, yes, hoi_xac_nhan=hoi_xac_nhan)
+    if not thu_opcos:
+        dx = SP.goc_opcos()
+    goc, ly = chon_duong_separate(dx, ask_duong, non_interactive, yes, hoi_xac_nhan=hoi_xac_nhan)
     return Choice("separate", goc, f"{ly_do}; {ly}")
 
 
@@ -709,13 +718,13 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--station", help="trạm ngoài repo — chọn separate, không hỏi")
     ap.add_argument("--mode", choices=SP.MODES, help="chọn chế độ, không hỏi")
     ap.add_argument("--yes", action="store_true",
-                    help="nhận khuyến nghị, không hỏi: máy đặt OPCOS_WORKSPACES thì ra "
-                         "<biến>/marketing (trạm trong repo: thêm --mode embedded), không thì "
+                    help="nhận khuyến nghị, không hỏi: máy đặt OPCOS_ROOT hoặc OPCOS_WORKSPACES thì ra "
+                         "trạm do OpcOS phân giải (trạm trong repo: thêm --mode embedded), không thì "
                          "ra <repo>/workspaces")
     ap.add_argument("--non-interactive", action="store_true",
                     help="không có ai trả lời: KHÔNG hỏi và KHÔNG đoán — thiếu "
                          "--yes/--mode/--station thì dừng với mã 2, trừ khi máy đặt "
-                         "OPCOS_WORKSPACES (khi đó ra <biến>/marketing)")
+                         "OPCOS_ROOT hoặc OPCOS_WORKSPACES (khi đó ra trạm do OpcOS phân giải)")
     ap.add_argument("--existing", action="store_true",
                     help="nhận một trạm đang chạy: không rải file mẫu")
     ap.add_argument("--dry-run", action="store_true", help="chỉ báo sẽ làm gì, không ghi")

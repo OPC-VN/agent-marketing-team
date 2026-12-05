@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from test_opcos_station import OPCOS_STATION, dat_opcos_gia, tao_resolver_gia
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 import md_io as M  # noqa: E402
@@ -439,34 +441,37 @@ def test_sandbox_home_che_het_nha_that(sandbox_home, tmp_path):
 
 
 def test_tram_opcos_co_CHANNELS_thi_thay(tmp_path, monkeypatch):
-    tram = _tram_mang_dau(tmp_path / "ws" / "marketing")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    tram = _tram_mang_dau(tmp_path / "ws" / OPCOS_STATION)
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     assert SP.tram_opcos() == Path(str(tram))
     assert SP.tram_opcos().is_absolute()
 
 
 def test_tram_opcos_khong_CHANNELS_thi_None(tmp_path, monkeypatch):
-    (tmp_path / "ws" / "marketing").mkdir(parents=True)
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     assert SP.tram_opcos() is None
     monkeypatch.delenv("OPCOS_WORKSPACES")
+    monkeypatch.delenv("OPCOS_ROOT")
     assert SP.tram_opcos() is None
 
 
 def test_tram_opcos_rong_file_hoac_dau_nga(sandbox_home, tmp_path, monkeypatch):
     f = tmp_path / "la-mot-file"
     f.write_text("x", encoding="utf-8")
+    tao_resolver_gia(tmp_path)
+    tao_resolver_gia(sandbox_home)
     for gia in ("", "  ", str(f)):
         monkeypatch.setenv("OPCOS_WORKSPACES", gia)
         assert SP.tram_opcos() is None, repr(gia)
-    tram = _tram_mang_dau(sandbox_home / "ws" / "marketing")
+    tram = _tram_mang_dau(sandbox_home / "ws" / OPCOS_STATION)
     monkeypatch.setenv("OPCOS_WORKSPACES", "~/ws")
     assert SP.tram_opcos() == Path(str(tram))
 
 
 def test_resolve_station_KHONG_doc_OPCOS_WORKSPACES(repo_gia, tmp_path, monkeypatch):
-    _tram_mang_dau(tmp_path / "ws" / "marketing")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    _tram_mang_dau(tmp_path / "ws" / OPCOS_STATION)
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     assert SP.resolve_station() == ((repo_gia / SP.WORKSPACE).resolve(), "default")
 
 
@@ -484,7 +489,7 @@ def test_runners_paths_KHONG_lui_ve_nha_khi_khong_cau_hinh(sandbox_home, repo_gi
 def test_tram_opcos_KHONG_doc_env_file_chi_doc_os_environ(repo_embedded, tmp_path, monkeypatch):
     """`OPCOS_WORKSPACES` khai trong `<repo>/.env` mà KHÔNG có trong môi trường ⇒ None.
     Máy chạy lịch dùng `.env`; nếu hàm đọc qua `secret_env` thì `.env` đổi trạm hộ người dùng."""
-    _tram_mang_dau(tmp_path / "ws" / "marketing")
+    _tram_mang_dau(tmp_path / "ws" / OPCOS_STATION)
     (repo_embedded / ".env").write_text(f"OPCOS_WORKSPACES={tmp_path / 'ws'}\n", encoding="utf-8")
     monkeypatch.setenv("MARKETING_STUDIO_HOME", str(repo_embedded))
     monkeypatch.delenv("OPCOS_WORKSPACES", raising=False)

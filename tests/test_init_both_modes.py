@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from test_opcos_station import OPCOS_STATION, dat_opcos_gia
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 sys.path.insert(0, str(ROOT / "scripts" / "pipeline"))
@@ -260,9 +262,9 @@ def test_bien_tram_nang_luc_da_dat_thi_van_separate_nhung_KHONG_doan_duong(
 def test_yes_voi_bien_tram_nang_luc_va_bien_OPCOS_dung_luon_de_xuat(repo, tmp_path, monkeypatch,
                                                                     capsys):
     monkeypatch.setenv("VOICE_STATION", str(tmp_path))
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
-    assert Path(kq["station"]) == (tmp_path / "ws" / "marketing").resolve()
+    assert Path(kq["station"]) == (tmp_path / "ws" / OPCOS_STATION).resolve()
     assert len([d for d in capsys.readouterr().err.splitlines() if "OPCOS_WORKSPACES" in d]) >= 1
 
 
@@ -508,15 +510,15 @@ def test_bang_hanh_vi_chung(kich_ban, bo_cuc, bien, repo, nha, tmp_path, monkeyp
     cu = tao_bo_cuc_cu(repo) if bo_cuc in ("cu", "ca-hai") else None
     co_bien = bien != "khong"
     if co_bien:
-        monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+        dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     if bien == "da-dau":
-        (tmp_path / "ws" / "marketing").mkdir(parents=True)
-        (tmp_path / "ws" / "marketing" / SP.SO_KENH).write_text(
+        (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)
+        (tmp_path / "ws" / OPCOS_STATION / SP.SO_KENH).write_text(
             "---\nchannels: []\n---\n", encoding="utf-8")
     monkeypatch.setattr(IS, "_co_nguoi_tra_loi", lambda: TTY.get(kich_ban, False))
     duong_go = tmp_path / "tram-go"
     nhung = cu if bo_cuc == "cu" else (repo / "workspaces")
-    moc = {W: nhung.resolve(), V: (tmp_path / "ws" / "marketing").resolve(), P: duong_go.resolve()}
+    moc = {W: nhung.resolve(), V: (tmp_path / "ws" / OPCOS_STATION).resolve(), P: duong_go.resolve()}
     # câu trả lời chuẩn bị sẵn; câu hỏi đường: có biến thì Enter (nhận đề xuất), không thì gõ P
     cau_duong = "" if co_bien else str(duong_go)
     kw, tra, ask = {}, [], None
@@ -825,10 +827,10 @@ def test_non_interactive_KHONG_doan_che_do(repo, tmp_path, monkeypatch):
 def opcos(repo, tmp_path, monkeypatch):
     """Máy có OPCOS_WORKSPACES và `<ws>/marketing` mang dấu trạm."""
     ws = tmp_path / "ws"
-    tram = ws / "marketing"
+    tram = ws / OPCOS_STATION
     tram.mkdir(parents=True)
     (tram / SP.SO_KENH).write_text("---\nchannels: []\n---\n", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
+    dat_opcos_gia(monkeypatch, tmp_path, str(ws))
     return tram
 
 
@@ -883,11 +885,11 @@ def test_init_lai_clone_embedded_KHONG_bi_lat(repo, opcos):
 
 def test_yes_voi_thu_muc_OPCOS_chua_mang_dau_dung_moi_trong_do_va_co_nguoi_thi_hoi_mot_cau(
         repo, tmp_path, monkeypatch, capsys):
-    (tmp_path / "ws" / "marketing").mkdir(parents=True)
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
-    assert kq["mode"] == "separate" and Path(kq["station"]) == (tmp_path / "ws" / "marketing").resolve()
-    cay_tram_ok(tmp_path / "ws" / "marketing")
+    assert kq["mode"] == "separate" and Path(kq["station"]) == (tmp_path / "ws" / OPCOS_STATION).resolve()
+    cay_tram_ok(tmp_path / "ws" / OPCOS_STATION)
     assert not (repo / SP.WORKSPACE).exists()
     assert len([d for d in capsys.readouterr().err.splitlines() if "OPCOS_WORKSPACES" in d]) == 1
     # có người ngồi thì ra <biến>/marketing sau MỘT câu xác nhận (thư mục đã mang dấu sau lần dựng trên)
@@ -896,7 +898,7 @@ def test_yes_voi_thu_muc_OPCOS_chua_mang_dau_dung_moi_trong_do_va_co_nguoi_thi_h
     kq2 = IS.do_init(ask=ask)
     assert kq2["mode"] == "separate" and len(ask.da_hoi) == 1
     assert "OPCOS_WORKSPACES" in ask.da_hoi[0]
-    assert Path(kq2["station"]) == (tmp_path / "ws" / "marketing").resolve()
+    assert Path(kq2["station"]) == (tmp_path / "ws" / OPCOS_STATION).resolve()
 
 
 @pytest.mark.parametrize("cach", ["yes", "Enter", "ni", "khong_tty"])
@@ -907,10 +909,10 @@ def test_lan_chon_truoc_separate_thieu_station_path_la_ma_2_nhac_station_va_khon
     `<repo>/workspaces` — mã 2, 0 câu, nêu `--station` (như voice `NEED_STATION`). Mọi cách gọi, có hay
     không có biến."""
     if bien != "khong":
-        monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+        dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     if bien == "da-dau":
-        (tmp_path / "ws" / "marketing").mkdir(parents=True)
-        (tmp_path / "ws" / "marketing" / SP.SO_KENH).write_text(
+        (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)
+        (tmp_path / "ws" / OPCOS_STATION / SP.SO_KENH).write_text(
             "---\nchannels: []\n---\n", encoding="utf-8")
     (repo / SP.LOCAL_CONFIG).write_text(json.dumps({"mode": "separate"}), encoding="utf-8")
     kw = dict(yes=True, ask=khong_duoc_hoi) if cach == "yes" else \
@@ -924,18 +926,18 @@ def test_lan_chon_truoc_separate_thieu_station_path_la_ma_2_nhac_station_va_khon
 
 def test_mode_separate_voi_thu_muc_OPCOS_chua_mang_dau_thi_HOI_xac_nhan_de_xuat(
         repo, tmp_path, nha, monkeypatch):
-    (tmp_path / "ws" / "marketing").mkdir(parents=True)          # có thư mục, KHÔNG có CHANNELS.md
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)          # có thư mục, KHÔNG có CHANNELS.md
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     ask = tra_loi("")                                            # Enter = nhận đề xuất
     mode, st, _ = IS.chon_che_do(mode="separate", ask=ask)
-    de_xuat = (tmp_path / "ws" / "marketing").resolve()
+    de_xuat = (tmp_path / "ws" / OPCOS_STATION).resolve()
     assert mode == "separate" and Path(st) == de_xuat
     assert len(ask.da_hoi) == 1 and str(de_xuat) in ask.da_hoi[0]
     assert not (nha / NHA_CU).exists()
 
 
 def test_bien_OPCOS_tuong_tac_go_duong_khac_thi_dung_duong_khac(repo, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     khac = tmp_path / "noi-khac"
     mode, st, _ = IS.chon_che_do(mode="separate", ask=tra_loi(str(khac)))
     assert Path(st) == khac.resolve()
@@ -943,9 +945,9 @@ def test_bien_OPCOS_tuong_tac_go_duong_khac_thi_dung_duong_khac(repo, tmp_path, 
 
 def test_bien_OPCOS_khong_tuong_tac_dung_luon_de_xuat_va_in_mot_dong(
         repo, tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     mode, st, ly_do = IS.chon_che_do(mode="separate", non_interactive=True)
-    de_xuat = os.path.abspath(tmp_path / "ws" / "marketing")
+    de_xuat = os.path.abspath(tmp_path / "ws" / OPCOS_STATION)
     assert Path(st) == Path(de_xuat) and os.path.isabs(str(st))
     err = capsys.readouterr().err
     dong = [d for d in err.splitlines() if "OPCOS_WORKSPACES" in d]
@@ -954,9 +956,9 @@ def test_bien_OPCOS_khong_tuong_tac_dung_luon_de_xuat_va_in_mot_dong(
 
 def test_bien_OPCOS_tuong_doi_duoc_tuyet_doi_hoa_cho_de_xuat(repo, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("OPCOS_WORKSPACES", "ws")
+    dat_opcos_gia(monkeypatch, tmp_path, "ws")
     mode, st, _ = IS.chon_che_do(mode="separate", non_interactive=True)
-    assert os.path.isabs(str(st)) and Path(st) == (tmp_path / "ws" / "marketing").resolve()
+    assert os.path.isabs(str(st)) and Path(st) == (tmp_path / "ws" / OPCOS_STATION).resolve()
 
 
 def test_khong_bien_OPCOS_thi_hoi_duong_va_KHONG_nhac_OPCOS(repo, nha, tmp_path):
@@ -1050,11 +1052,11 @@ def test_OPCOS_WORKSPACES_tuong_doi_ghi_station_path_TUYET_DOI_va_resolve_tu_cwd
         repo, tmp_path, monkeypatch):
     """Biến là đường TƯƠNG ĐỐI (tính theo cwd lúc `init`): `station_path` phải ghi dạng tuyệt đối,
     để chạy lại từ cwd khác (repo, cron) vẫn ra đúng trạm — không trôi theo thư mục hiện hành."""
-    tram = tmp_path / "ws" / "marketing"
+    tram = tmp_path / "ws" / OPCOS_STATION
     tram.mkdir(parents=True)
     (tram / SP.SO_KENH).write_text("---\nchannels: []\n---\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("OPCOS_WORKSPACES", "ws")
+    dat_opcos_gia(monkeypatch, tmp_path, "ws")
     IS.do_init(mode="separate", ask=khong_duoc_hoi)
     ghi = doc_local(repo)["station_path"]
     assert os.path.isabs(ghi) and Path(ghi) == tram.resolve()
@@ -1066,9 +1068,9 @@ def test_non_interactive_voi_bien_OPCOS_ra_tram_OPCOS_va_in_mot_dong_nen_ca_bien
         repo, tmp_path, monkeypatch, capsys):
     """Không có ai trả lời mà máy đặt biến (trạm OpcOS chưa dựng): KHÔNG mã 2 — trạm OpcOS, và một dòng
     nêu biến + đường cùng cách đổi (`--station <đường>`)."""
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     mode, st, _ = IS.chon_che_do(non_interactive=True)
-    de_xuat = os.path.abspath(tmp_path / "ws" / "marketing")
+    de_xuat = os.path.abspath(tmp_path / "ws" / OPCOS_STATION)
     assert mode == "separate" and Path(st) == Path(de_xuat)
     dong = [d for d in capsys.readouterr().err.splitlines() if "OPCOS_WORKSPACES" in d]
     assert len(dong) == 1 and de_xuat in dong[0] and "--station" in dong[0]
@@ -1103,12 +1105,12 @@ def bam_cay(goc: Path) -> dict:
 def oc_ws(repo, tmp_path, monkeypatch):
     """Máy đặt OPCOS_WORKSPACES; `<ws>/marketing` CHƯA tồn tại."""
     ws = tmp_path / "ws"
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
+    dat_opcos_gia(monkeypatch, tmp_path, str(ws))
     return ws
 
 
 def dich_oc(oc_ws: Path) -> str:
-    return os.path.abspath(oc_ws / "marketing")
+    return os.path.abspath(oc_ws / OPCOS_STATION)
 
 
 def tra_roi_ngat(cau, ngoai_le):
@@ -1137,7 +1139,7 @@ def test_khong_nguoi_hoac_yes_thi_GIU_tram_cu_ghi_embedded_va_in_mot_dong_chi_mi
     kq = IS.do_init(**kw)
     assert kq["mode"] == "embedded" and Path(kq["station"]) == cu.resolve() and kq["then_migrate"] is None
     assert doc_local(repo)["mode"] == "embedded"
-    assert not (oc_ws / "marketing").exists(), "không bao giờ dựng trạm OpcOS rỗng cạnh dữ liệu cũ"
+    assert not (oc_ws / OPCOS_STATION).exists(), "không bao giờ dựng trạm OpcOS rỗng cạnh dữ liệu cũ"
     assert all(bam_cay(cu).get(r) == h for r, h in truoc.items()), "dữ liệu cũ phải còn nguyên"
     dong = [d for d in capsys.readouterr().err.splitlines() if "migrate --to separate" in d]
     assert len(dong) == 1, dong
@@ -1183,7 +1185,7 @@ def test_EOF_o_cau_giu_chuyen_la_giu_ma_0_KHONG_ra_tram_OPCOS(repo, oc_ws):
     ask = hoi_roi_ngat(EOFError())
     kq = IS.do_init(ask=ask)
     assert kq["mode"] == "embedded" and Path(kq["station"]) == cu.resolve() and len(ask.da_hoi) == 1
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 def test_CtrlC_o_cau_giu_chuyen_lan_ra_va_chua_ghi_gi(repo, oc_ws, nha):
@@ -1207,15 +1209,15 @@ def test_both_moi_chua_dau_thi_giu_workspaces_khong_hoi_nhac_gop_khong_dong_migr
         assert kq["then_migrate"] is None and doc_local(repo)["mode"] == "embedded"
         err = capsys.readouterr().err
         assert "migrate --to separate" not in err and "bố cục cũ" in err
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
     assert (repo / SP.WORKSPACE_CU / "kenh-a" / "bai.md").is_file(), "dữ liệu ở workspace/ không mồ côi bị dời"
 
 
 def test_hai_tram_cung_mang_dau_thi_giu_noi_hai_tram_va_KHONG_goi_y_migrate(
         repo, oc_ws, capsys):
     cu = tram_nhung_co_du_lieu(repo)
-    (oc_ws / "marketing").mkdir(parents=True)
-    (oc_ws / "marketing" / SP.SO_KENH).write_text("---\nchannels: []\n---\n", encoding="utf-8")
+    (oc_ws / OPCOS_STATION).mkdir(parents=True)
+    (oc_ws / OPCOS_STATION / SP.SO_KENH).write_text("---\nchannels: []\n---\n", encoding="utf-8")
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
     assert kq["mode"] == "embedded" and Path(kq["station"]) == cu.resolve()
     dong = [d for d in capsys.readouterr().err.splitlines() if "hai trạm" in d]
@@ -1230,7 +1232,7 @@ def test_chon_chuyen_roi_y_thi_doi_that_ghi_separate_va_moi_file_con_nguyen_hash
     truoc = bam_cay(cu)
     ask = tra_loi("chuyen", "y")
     kq = IS.do_init(ask=ask)
-    dich = oc_ws / "marketing"
+    dich = oc_ws / OPCOS_STATION
     assert len(ask.da_hoi) == 2 and "[y/N]" in ask.da_hoi[1] and dich_oc(oc_ws) in ask.da_hoi[1]
     assert kq["mode"] == "separate" and Path(kq["station"]) == dich.resolve()
     sau = bam_cay(dich)
@@ -1251,7 +1253,7 @@ def test_chon_chuyen_roi_tra_loi_khong_o_y_N_thi_giu_ma_0_va_chi_lenh_migrate(
     assert kq["mode"] == "embedded" and Path(kq["station"]) == cu.resolve()
     assert len(ask.da_hoi) == 2, "chuyển + xác nhận y/N phải gọi đúng hai prompt"
     assert doc_local(repo)["mode"] == "embedded"
-    assert all(bam_cay(cu)[r] == h for r, h in truoc.items()) and not (oc_ws / "marketing").exists()
+    assert all(bam_cay(cu)[r] == h for r, h in truoc.items()) and not (oc_ws / OPCOS_STATION).exists()
     assert len([d for d in capsys.readouterr().err.splitlines() if "migrate --to separate" in d]) == 1
 
 
@@ -1259,7 +1261,7 @@ def test_chon_chuyen_roi_EOF_o_y_N_thi_giu_ma_0(repo, oc_ws):
     cu = tram_nhung_co_du_lieu(repo)
     ask = tra_roi_ngat("chuyen", EOFError())
     kq = IS.do_init(ask=ask)
-    assert kq["mode"] == "embedded" and cu.is_dir() and not (oc_ws / "marketing").exists()
+    assert kq["mode"] == "embedded" and cu.is_dir() and not (oc_ws / OPCOS_STATION).exists()
     assert len(ask.da_hoi) == 2, "EOF tại xác nhận vẫn là prompt thứ hai đã được gọi"
 
 
@@ -1269,14 +1271,14 @@ def test_chon_chuyen_roi_CtrlC_o_y_N_lan_ra_embedded_da_ghi_va_khong_doi_byte(re
     with pytest.raises(KeyboardInterrupt):
         IS.do_init(ask=tra_roi_ngat("chuyen", KeyboardInterrupt()))
     assert doc_local(repo)["mode"] == "embedded" and cu.is_dir()
-    assert all(bam_cay(cu)[r] == h for r, h in truoc.items()) and not (oc_ws / "marketing").exists()
+    assert all(bam_cay(cu)[r] == h for r, h in truoc.items()) and not (oc_ws / OPCOS_STATION).exists()
 
 
 @pytest.mark.parametrize("dich_co", ["file-la", "da-dau"])
 def test_chon_chuyen_nhung_dich_khong_rong_thi_ma_2_TRUOC_y_N_va_embedded_van_dung_duoc(
         dich_co, repo, oc_ws):
     cu = tram_nhung_co_du_lieu(repo)
-    d = oc_ws / "marketing"
+    d = oc_ws / OPCOS_STATION
     d.mkdir(parents=True)
     (d / ("x.txt" if dich_co == "file-la" else SP.SO_KENH)).write_text("co san\n", encoding="utf-8")
     truoc_dich = bam_cay(d)
@@ -1313,7 +1315,7 @@ def test_luat_uu_tien_mode_separate_thang_tram_cu_va_van_dung_tram_OPCOS(repo, o
     """Lựa chọn tường minh đi TRƯỚC ca này (khoá để không ai 'sửa' thứ tự)."""
     tram_nhung_co_du_lieu(repo)
     kq = IS.do_init(mode="separate", yes=True, ask=khong_duoc_hoi)
-    assert kq["mode"] == "separate" and Path(kq["station"]) == (oc_ws / "marketing").resolve()
+    assert kq["mode"] == "separate" and Path(kq["station"]) == (oc_ws / OPCOS_STATION).resolve()
 
 
 def test_lua_chon_da_ghi_thang_ca_nay_khong_in_dong_migrate(repo, oc_ws, capsys):
@@ -1336,7 +1338,7 @@ def test_bien_anh_em_va_OPCOS_va_tram_nhung_mang_dau_thi_du_lieu_co_san_THANG_nh
     kq = IS.do_init(yes=(cach == "yes"), ask=ask)
     assert kq["mode"] == "embedded" and Path(kq["station"]) == cu.resolve()
     assert cach == "yes" or len(ask.da_hoi) == 1
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 def test_bien_anh_em_KHONG_co_OPCOS_thi_van_ma_2_du_co_tram_nhung_mang_dau_khong_doi(
@@ -1354,7 +1356,7 @@ def test_bien_anh_em_va_OPCOS_khong_co_tram_nhung_thi_ra_tram_OPCOS_dung_mot_cau
     monkeypatch.setenv("VIDEO_STATION", str(tmp_path))
     ask = tra_loi("")
     kq = IS.do_init(ask=ask)
-    assert Path(kq["station"]) == (oc_ws / "marketing").resolve() and len(ask.da_hoi) == 1
+    assert Path(kq["station"]) == (oc_ws / OPCOS_STATION).resolve() and len(ask.da_hoi) == 1
 
 
 @pytest.mark.parametrize("cach", ["yes", "Enter", "ni"])
@@ -1372,7 +1374,7 @@ def test_bien_tram_rieng_MARKETING_STUDIO_DATA_thang_ca_tram_cu_va_OPCOS(
     kq = IS.do_init(**kw)
     assert kq["mode"] == "separate" and Path(kq["station"]) == ngoai.resolve()
     assert ws_invalid.read_text(encoding="utf-8") == "untouched\n"
-    assert not (ws_invalid / "marketing").exists()
+    assert not (ws_invalid / OPCOS_STATION).exists()
 
 
 @pytest.mark.parametrize("cach", ["yes", "ni", "Enter"])
@@ -1382,7 +1384,7 @@ def test_lua_chon_da_ghi_embedded_thang_bien_OPCOS_khong_hoi_lai(cach, repo, oc_
         dict(ask=khong_duoc_hoi) if cach == "Enter" else dict(non_interactive=True)
     kq = IS.do_init(**kw)
     assert kq["mode"] == "embedded" and Path(kq["station"]) == (repo / "workspaces").resolve()
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 def test_lua_chon_da_ghi_separate_co_station_path_thang_bien_OPCOS(repo, oc_ws, tmp_path):
@@ -1391,7 +1393,7 @@ def test_lua_chon_da_ghi_separate_co_station_path_thang_bien_OPCOS(repo, oc_ws, 
         json.dumps({"mode": "separate", "station_path": str(rieng)}), encoding="utf-8")
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
     assert kq["mode"] == "separate" and Path(kq["station"]) == rieng.resolve()
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 # ── ra trạm OpcOS, một câu, EOF, lựa chọn trần ───────────────
@@ -1403,7 +1405,7 @@ def test_yes_va_khong_nguoi_voi_bien_ra_tram_OPCOS_dung_moi_va_in_mot_dong(
     kw = {"yes": dict(yes=True, ask=khong_duoc_hoi), "ni": dict(non_interactive=True),
           "khong_tty": {}, "ni_yes": dict(non_interactive=True, yes=True)}[cach]
     kq = IS.do_init(**kw)
-    dich = oc_ws / "marketing"
+    dich = oc_ws / OPCOS_STATION
     assert kq["mode"] == "separate" and Path(kq["station"]) == dich.resolve()
     cay_tram_ok(dich)
     assert not (repo / "workspaces").exists()
@@ -1424,7 +1426,7 @@ def test_tram_OPCOS_da_mang_dau_thi_dung_thang_khong_dong_nao_khong_dung_them_gi
 def test_EOF_o_cau_duong_khi_co_bien_ra_tram_OPCOS_ma_0_va_in_mot_dong(repo, oc_ws, capsys):
     ask = hoi_roi_ngat(EOFError())
     kq = IS.do_init(ask=ask)
-    assert kq["mode"] == "separate" and Path(kq["station"]) == (oc_ws / "marketing").resolve()
+    assert kq["mode"] == "separate" and Path(kq["station"]) == (oc_ws / OPCOS_STATION).resolve()
     assert len(ask.da_hoi) == 1
     assert len([d for d in capsys.readouterr().err.splitlines() if "OPCOS_WORKSPACES" in d]) >= 1
 
@@ -1446,7 +1448,7 @@ def test_go_duong_khac_o_cau_duong_co_bien_dung_duong_do_khong_dung_tram_OPCOS(
     ask = tra_loi(bao.format(dich))
     kq = IS.do_init(ask=ask)
     assert Path(kq["station"]) == dich.resolve() and len(ask.da_hoi) == 1 and dich.is_dir()
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 def test_go_duong_tuong_doi_o_cau_duong_co_bien_ghi_tuyet_doi(repo, oc_ws, tmp_path, monkeypatch):
@@ -1471,7 +1473,7 @@ def test_mode_separate_chua_dau_co_nguoi_hoi_mot_cau_con_da_dau_thi_dung_thang(r
     (repo / SP.LOCAL_CONFIG).unlink()
     ask2 = khong_duoc_hoi                    # trạm đã mang dấu sau lần dựng trên
     kq = IS.do_init(mode="separate", ask=ask2)
-    assert Path(kq["station"]) == (oc_ws / "marketing").resolve()
+    assert Path(kq["station"]) == (oc_ws / OPCOS_STATION).resolve()
 
 
 # ── giá trị OPCOS_WORKSPACES lệch ───────────────────────────────────────────────────
@@ -1486,9 +1488,9 @@ def test_bien_rong_hoac_khoang_trang_coi_nhu_vang_giu_embedded(gia_tri, repo, mo
 def test_bien_tuong_doi_thi_ra_tuyet_doi_theo_cwd_va_ghi_tuyet_doi(
         repo, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("OPCOS_WORKSPACES", "relws")
+    dat_opcos_gia(monkeypatch, tmp_path, "relws")
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
-    dich = (tmp_path / "relws" / "marketing").resolve()
+    dich = (tmp_path / "relws" / OPCOS_STATION).resolve()
     assert Path(kq["station"]) == dich and os.path.isabs(kq["station"])
     assert Path(doc_local(repo)["station_path"]) == dich
 
@@ -1500,12 +1502,14 @@ def test_bien_tro_vao_FILE_la_ma_2_nen_TEN_BIEN_va_chua_ghi_gi(
     if hinh == "bien-la-file":
         f = tmp_path / "la-file"
         f.write_text("x", encoding="utf-8")
-        monkeypatch.setenv("OPCOS_WORKSPACES", str(f))
+        dat_opcos_gia(monkeypatch, tmp_path, str(f))
     else:
         ws = tmp_path / "ws"
         ws.mkdir()
-        (ws / "marketing").write_text("x", encoding="utf-8")
-        monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
+        dich = ws / OPCOS_STATION
+        dich.parent.mkdir(parents=True)
+        dich.write_text("x", encoding="utf-8")
+        dat_opcos_gia(monkeypatch, tmp_path, str(ws))
     kw = dict(yes=True, ask=khong_duoc_hoi) if cach == "yes" else \
         dict(ask=tra_loi("")) if cach == "Enter" else dict(non_interactive=True)
     truoc = chup(repo, nha)
@@ -1517,11 +1521,11 @@ def test_bien_tro_vao_FILE_la_ma_2_nen_TEN_BIEN_va_chua_ghi_gi(
 # Pinned as current behaviour, not a contract: ba ca dưới ghi lại hành vi hiện tại (dựng, không chặn, không
 # xoá gì, mã 0) khi biến trỏ chỗ lạ. Chặn hay giữ là quyết định riêng của review bảo mật.
 
-def test_dac_ta_bien_tro_vao_trong_repo_thi_dung_trong_repo_hien_trang(repo, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(repo / "ws"))
+def test_dac_ta_bien_tro_vao_trong_repo_thi_dung_trong_repo_hien_trang(repo, tmp_path, monkeypatch):
+    dat_opcos_gia(monkeypatch, tmp_path, str(repo / "ws"))
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
-    assert kq["mode"] == "separate" and Path(kq["station"]) == (repo / "ws" / "marketing").resolve()
-    cay_tram_ok(repo / "ws" / "marketing")
+    assert kq["mode"] == "separate" and Path(kq["station"]) == (repo / "ws" / OPCOS_STATION).resolve()
+    cay_tram_ok(repo / "ws" / OPCOS_STATION)
 
 
 @pytest.mark.parametrize("cach", ["yes", "Enter", "ni"])
@@ -1532,7 +1536,7 @@ def test_bien_chinh_no_la_mot_tram_la_ma_2_nen_ten_bien_va_khong_dung_long_nhau(
     ws = tmp_path / "ws"
     ws.mkdir()
     (ws / SP.SO_KENH).write_text("---\nchannels: []\n---\n# tram\n", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
+    dat_opcos_gia(monkeypatch, tmp_path, str(ws))
     if cach == "yes":
         kw = dict(yes=True, ask=khong_duoc_hoi)
     elif cach == "Enter":
@@ -1541,16 +1545,16 @@ def test_bien_chinh_no_la_mot_tram_la_ma_2_nen_ten_bien_va_khong_dung_long_nhau(
         kw = dict(non_interactive=True)
     with pytest.raises(SC.ContractError, match="OPCOS_WORKSPACES"):
         IS.do_init(**kw)
-    assert not (ws / "marketing").exists() and not (repo / SP.LOCAL_CONFIG).exists()
+    assert not (ws / OPCOS_STATION).exists() and not (repo / SP.LOCAL_CONFIG).exists()
     assert (ws / SP.SO_KENH).read_text(encoding="utf-8").endswith("# tram\n")
 
 
 def test_dac_ta_tram_OPCOS_co_san_khong_rong_chua_dau_thi_dung_tiep_khong_xoa_gi_hien_trang(
         repo, tmp_path, monkeypatch):
-    d = tmp_path / "ws" / "marketing"
+    d = tmp_path / "ws" / OPCOS_STATION
     d.mkdir(parents=True)
     (d / "cua-toi.txt").write_text("giu\n", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
     assert Path(kq["station"]) == d.resolve()
     assert (d / "cua-toi.txt").read_text(encoding="utf-8") == "giu\n"
@@ -1683,7 +1687,7 @@ def test_station_thang_bien_OPCOS_va_khong_hoi_cau_nao(repo, oc_ws, tmp_path):
     rieng = tmp_path / "chi-dinh"
     kq = IS.do_init(station=str(rieng), ask=khong_duoc_hoi)
     assert kq["mode"] == "separate" and Path(kq["station"]) == rieng.resolve() and kq["reason"] == "--station"
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 @pytest.mark.parametrize("bien", ["MARKETING_STUDIO_DATA", "VOICE_STATION", "VIDEO_STATION",
@@ -1692,7 +1696,7 @@ def test_station_thang_bien_OPCOS_va_khong_hoi_cau_nao(repo, oc_ws, tmp_path):
 def test_mode_embedded_khi_da_co_bien_tram_la_ma_2_hai_nguon_su_that(
         bien, co_opcos, repo, tmp_path, monkeypatch):
     if co_opcos:
-        monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))
+        dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     monkeypatch.setenv(bien, str(tmp_path / "tram-cu"))
     with pytest.raises(SC.ContractError, match="hai nguồn sự thật"):
         IS.do_init(mode="embedded", ask=khong_duoc_hoi)
@@ -1716,12 +1720,12 @@ def test_khong_doi_nhanh_bien_anh_em_van_dung_tram_OPCOS_khi_co_OPCOS_WORKSPACES
     monkeypatch.setenv("VOICE_STATION", str(tmp_path))
     monkeypatch.setattr(IS, "_co_nguoi_tra_loi", lambda: cach == "ni")
     if hinh == "bien-da-dau":
-        (oc_ws / "marketing").mkdir(parents=True)
-        (oc_ws / "marketing" / SP.SO_KENH).write_text("---\nchannels: []\n---\n", encoding="utf-8")
+        (oc_ws / OPCOS_STATION).mkdir(parents=True)
+        (oc_ws / OPCOS_STATION / SP.SO_KENH).write_text("---\nchannels: []\n---\n", encoding="utf-8")
     kw = dict(yes=True, ask=khong_duoc_hoi) if cach == "yes" else \
         dict(non_interactive=True) if cach == "ni" else {}
     kq = IS.do_init(**kw)
-    assert kq["mode"] == "separate" and Path(kq["station"]) == (oc_ws / "marketing").resolve()
+    assert kq["mode"] == "separate" and Path(kq["station"]) == (oc_ws / OPCOS_STATION).resolve()
 
 
 def test_station_tuong_doi_duoc_tuyet_doi_hoa_va_ghi_tuyet_doi_khong_hoi(repo, tmp_path, monkeypatch):
@@ -1750,7 +1754,7 @@ def test_bien_anh_em_va_OPCOS_va_tram_cu_chon_chuyen_xac_nhan_roi_migrate(
     truoc = bam_cay(cu)
     ask = tra_loi("chuyen", "y")
     kq = IS.do_init(ask=ask)
-    dich = oc_ws / "marketing"
+    dich = oc_ws / OPCOS_STATION
     assert len(ask.da_hoi) == 2
     assert kq["mode"] == "separate" and Path(kq["station"]) == dich.resolve()
     assert not cu.exists() and all(bam_cay(dich).get(p) == h for p, h in truoc.items())
@@ -1790,7 +1794,7 @@ def test_chon_chuyen_nhung_dich_la_junction_vao_trong_tram_nguon_thi_ma_2_truoc_
     cu = tram_nhung_co_du_lieu(repo)
     (cu / "sub").mkdir()
     oc_ws.mkdir()
-    if not _tao_junction(oc_ws / "marketing", cu / "sub"):
+    if not _tao_junction(oc_ws / OPCOS_STATION, cu / "sub"):
         pytest.skip("không tạo được junction trên máy này")
     ask = tra_loi("chuyen")                        # chỉ MỘT câu: y/N không được hỏi
     with pytest.raises(SC.ContractError, match="nằm trong"):
@@ -1812,7 +1816,7 @@ def test_chon_chuyen_nhung_kho_secret_da_co_env_va_repo_co_env_cua_ban_thi_ma_2_
     assert len(ask.da_hoi) == 1
     assert (repo / ".env").read_text(encoding="utf-8") == "CUA_TOI=1\n"
     assert (kho / ".env").read_text(encoding="utf-8") == "DA_CO=1\n"
-    assert not (oc_ws / "marketing").exists()
+    assert not (oc_ws / OPCOS_STATION).exists()
 
 
 def test_chon_chuyen_khong_tu_tao_env_mau_roi_dem_vao_kho_secret_cua_may(repo, oc_ws, nha):
@@ -1830,7 +1834,7 @@ def test_chon_chuyen_khong_tu_tao_env_mau_roi_dem_vao_kho_secret_cua_may(repo, o
 def test_bien_nam_duoi_mot_file_la_ma_2_nen_ten_bien(cach, repo, tmp_path, monkeypatch):
     f = tmp_path / "la-file"
     f.write_text("x", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(f / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, str(f / "ws"))
     kw = dict(yes=True, ask=khong_duoc_hoi) if cach == "yes" else dict(ask=tra_loi(""))
     with pytest.raises(SC.ContractError, match="OPCOS_WORKSPACES"):
         IS.do_init(**kw)
@@ -1842,7 +1846,7 @@ def test_bien_nam_duoi_mot_file_la_ma_2_nen_ten_bien(cach, repo, tmp_path, monke
 def test_doctor_im_lang_ve_OPCOS_khi_da_chon_embedded_du_thu_muc_OPCOS_chua_mang_dau(
         repo, tmp_path, monkeypatch):
     (repo / "workspaces").mkdir()
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ws"))        # <ws>/marketing không có CHANNELS.md
+    dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))        # <ws>/marketing không có CHANNELS.md
     (repo / SP.LOCAL_CONFIG).write_text(json.dumps({"mode": "embedded"}), encoding="utf-8")
     assert [d for d in DR.kham()["warn"] if "OPCOS_WORKSPACES" in d] == []
     assert any(".env" in d for d in DR.kham()["warn"]), "cảnh báo khác vẫn phải được giữ"
@@ -1888,14 +1892,14 @@ def test_bien_khong_dung_duoc_va_tram_cu_co_du_lieu_la_ma_2_nen_ten_bien_khong_d
         (ws / SP.SO_KENH).write_text("---\nchannels: []\n---\n# tram\n", encoding="utf-8")
     else:
         ws.write_text("x", encoding="utf-8")
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
+    dat_opcos_gia(monkeypatch, tmp_path, str(ws))
     ask = khong_duoc_hoi if cach == "yes" else tra_loi("chuyen", "y")
     with pytest.raises(SC.ContractError, match="OPCOS_WORKSPACES"):
         IS.do_init(yes=(cach == "yes"), ask=ask)
     if cach != "yes":
         assert ask.da_hoi == [], "phải từ chối TRƯỚC mọi câu hỏi"
     assert bam_cay(cu) == truoc and not (repo / SP.LOCAL_CONFIG).exists()
-    assert not (ws / "marketing").exists() if hinh == "bien-la-tram" else ws.is_file()
+    assert not (ws / OPCOS_STATION).exists() if hinh == "bien-la-tram" else ws.is_file()
 
 
 @pytest.mark.skipif(os.name != "nt", reason="ký tự cấm trong tên là của Windows")
@@ -1906,7 +1910,7 @@ def test_bien_co_ky_tu_cam_la_ma_2_mot_dong_khong_cau_hoi_khong_ghi(
         cach, hinh, gia_tri, repo, tmp_path, monkeypatch, capsys):
     if hinh == "co-tram-cu":
         tram_nhung_co_du_lieu(repo)
-    monkeypatch.setenv("OPCOS_WORKSPACES", gia_tri.format(ws=tmp_path / "ws"))
+    dat_opcos_gia(monkeypatch, tmp_path, gia_tri.format(ws=tmp_path / "ws"))
     ask = khong_duoc_hoi if cach == "yes" else tra_loi("")
     truoc = chup(repo, tmp_path)
     with pytest.raises(SC.ContractError, match="OPCOS_WORKSPACES"):
@@ -1926,6 +1930,6 @@ def test_bien_co_tien_to_duong_dai_hop_le_ra_tram_OPCOS_ma_0(kieu, repo, tmp_pat
         gia_tri = chr(92) * 2 + "?" + chr(92) + goc
     else:
         gia_tri = "//?/" + goc.replace(chr(92), "/")
-    monkeypatch.setenv("OPCOS_WORKSPACES", gia_tri)
+    dat_opcos_gia(monkeypatch, tmp_path, gia_tri)
     kq = IS.do_init(yes=True, ask=khong_duoc_hoi)
-    assert kq["mode"] == "separate" and (tmp_path / "ws" / "marketing" / SP.SO_KENH).is_file()
+    assert kq["mode"] == "separate" and (tmp_path / "ws" / OPCOS_STATION / SP.SO_KENH).is_file()

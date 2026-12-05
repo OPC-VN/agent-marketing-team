@@ -9,8 +9,8 @@
 #
 # Dùng:
 #   ./install.sh                          # hỏi bạn chọn chế độ cài
-#   ./install.sh --yes                    # nhận khuyến nghị (có OPCOS_WORKSPACES -> <biến>/marketing, không thì embedded)
-#   ./install.sh --non-interactive        # không hỏi; không có OPCOS_WORKSPACES -> mã 2, có -> <biến>/marketing
+#   ./install.sh --yes                    # nhận khuyến nghị (có OPCOS_ROOT hoặc OPCOS_WORKSPACES -> trạm OpcOS, không thì embedded)
+#   ./install.sh --non-interactive        # không hỏi; có cấu hình OpcOS -> trạm OpcOS, không thì mã 2
 #   ./install.sh --station ~/noi-dung     # trạm ngoài repo, không hỏi
 #   ./install.sh --mode separate
 #
