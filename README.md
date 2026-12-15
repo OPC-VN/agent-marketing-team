@@ -4,6 +4,13 @@
 
 Engine điều hành và tự động hóa chiến dịch marketing đa kênh toàn diện bằng **Multi-Agent AI kết hợp với con người kiểm soát (Human-in-the-Loop)**.
 
+## Bắt đầu trong hệ OpcOS
+
+- **Khi cài tích hợp trong OpcOS:** Đọc và tuân thủ quy tắc OpcOS; thư mục trạm phân giải tự động qua `OPCOS_WORKSPACES` và `workspace.station.json` (`ws-resolve`), tách hẳn dữ liệu khỏi mã nguồn.
+- **Khi cài riêng lẻ — standalone (không có OpcOS):** Bỏ qua phần OpcOS, chỉ đọc và làm theo [INSTALL.md](INSTALL.md) cùng cấu trúc trạm độc lập của chính repo này.
+
+[Hướng dẫn chi tiết](INSTALL.md) · [Vai trò hệ sinh thái](ECOSYSTEM.md) · [Tìm hiểu OpcOS](https://opc-os.one/)
+
 ## Cài đặt — nhờ AI cài giúp
 
 Mở Claude Code, Codex hoặc Google Antigravity rồi dán nguyên văn yêu cầu dưới đây. Agent đọc
@@ -12,9 +19,9 @@ và trước khi chọn chỗ đặt nội dung, rồi cài, kiểm tra và báo
 
 ```text
 Hãy cài agent-marketing-team lên máy này cho chính ứng dụng AI bạn đang chạy.
-Nguồn duy nhất: https://github.com/ducnguyen221/agent-marketing-team
+Nguồn duy nhất: https://github.com/OPC-VN/agent-marketing-team
 Đọc trước hướng dẫn cho agent tại
-https://raw.githubusercontent.com/ducnguyen221/agent-marketing-team/main/INSTALL.md
+https://raw.githubusercontent.com/OPC-VN/agent-marketing-team/main/INSTALL.md
 (không mở được thì clone repo rồi đọc INSTALL.md trong đó) và làm đúng, đủ các bước:
 kiểm tra máy, hỏi tôi trước khi cài thêm phần mềm, clone về thư mục an toàn (không OneDrive),
 hỏi tôi chọn chỗ đặt trạm nội dung, chạy bộ cài, chạy doctor, kiểm bằng trạm mẫu.
@@ -215,7 +222,7 @@ python -m pytest -q
 
 **Nguyễn Quang Đức** (Tobi) — nhà sáng lập, CEO KPIM và đồng sáng lập COMPA Class; chuyên gia Data/AI và giảng viên công nghệ tại Việt Nam.
 
-Website: https://ducnguyen.vn · GitHub: [@ducnguyen221](https://github.com/ducnguyen221) · Liên hệ: ducnguyen.ams@gmail.com
+Website: https://opc-os.one/ · GitHub: [OPC-VN](https://github.com/OPC-VN) · Liên hệ: ducnguyen.ams@gmail.com
 
 ## 🤝 ACD Ecosystem Integration
 
