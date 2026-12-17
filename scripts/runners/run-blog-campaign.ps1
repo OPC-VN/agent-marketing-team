@@ -33,7 +33,7 @@ function Find-Python {
   #   MARKETING_STUDIO_PY -> venv runtime (nếu có) -> <repo>/.venv -> python -> python3 -> py
   # Mỗi ứng viên phải CHẠY được và tự khai là Python 3.10+: trên Windows `python3` có
   # thể là stub của Microsoft Store — Get-Command thấy, chạy thì hỏng.
-  param([string]$Repo, [string]$RuntimeVenv)
+  param([string]$Repo, [string]$RuntimeRoot)
   $chay = {
     param([string]$exe)
     # Chuyen huong luong loi cua LENH NGOAI duoi `Stop`: PS 5.1 boc tung dong stderr thanh
@@ -56,17 +56,42 @@ function Find-Python {
     } catch { return $false }
   }
   if ($env:MARKETING_STUDIO_PY) {
-    if (& $chay $env:MARKETING_STUDIO_PY) { return $env:MARKETING_STUDIO_PY }
-    Write-Host ('Find-Python: MARKETING_STUDIO_PY=' + $env:MARKETING_STUDIO_PY + ' khong chay duoc Python 3.10+ -> DUNG.')
+    $explicit = $env:MARKETING_STUDIO_PY
+    if (Test-Path -LiteralPath $explicit -PathType Leaf) {
+      $explicit = (Get-Item -LiteralPath $explicit).FullName
+    } else {
+      $command = Get-Command -Name $explicit -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+      $explicit = if ($command) { $command.Path }
+    }
+    if ($explicit -and (& $chay $explicit)) { return $explicit }
+    Write-Host 'Find-Python: MARKETING_STUDIO_PY khong chay duoc Python 3.10+ -> DUNG.'
     return $null
   }
   $ung = @()
-  $venvs = @($RuntimeVenv)
-  if ($Repo) { $venvs += (Join-Path $Repo '.venv') }
-  foreach ($venv in $venvs) {
-    if (-not $venv) { continue }
+  $anchor = if ($RuntimeRoot) { [System.IO.Path]::GetPathRoot($RuntimeRoot) }
+  $onWindows = [System.IO.Path]::DirectorySeparatorChar -eq [char]92
+  if ($anchor -and (-not $onWindows -or $anchor.Length -gt 2)) {
+    # Runtime do OpcOS quản lý. Chỉ đi qua các thành phần thật bên dưới gốc, kể
+    # cả khi người quản trị chọn một junction làm chính gốc runtime.
+    $parts = @('venvs', 'agent-marketing-team', 'bin', 'python')
+    if ($onWindows) {
+      $parts = @('venvs', 'agent-marketing-team', 'Scripts', ('python.' + 'exe'))
+    }
+    $item = Get-Item -LiteralPath $RuntimeRoot -Force -ErrorAction SilentlyContinue
+    foreach ($part in $parts) {
+      if (-not $item -or -not $item.PSIsContainer) { $item = $null; break }
+      $item = Get-Item -LiteralPath (Join-Path $item.FullName $part) -Force -ErrorAction SilentlyContinue
+      if ($item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        $item = $null
+        break
+      }
+    }
+    if ($item -and -not $item.PSIsContainer -and (& $chay $item.FullName)) { return $item.FullName }
+  }
+  if ($Repo) {
     foreach ($con in @('Scripts', 'bin')) {
-      $thu = Join-Path $venv $con
+      $thu = Join-Path (Join-Path $Repo '.venv') $con
       if (Test-Path -LiteralPath $thu -PathType Container) {
         $ung += @(Get-ChildItem -LiteralPath $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
           Where-Object { $_.BaseName -eq 'python' -or $_.BaseName -eq 'python3' } |
@@ -74,7 +99,11 @@ function Find-Python {
       }
     }
   }
-  $ung += @('python', 'python3', 'py')
+  foreach ($name in @('python', 'python3', 'py')) {
+    $cmd = Get-Command -Name $name -CommandType Application -ErrorAction SilentlyContinue |
+      Select-Object -First 1
+    if ($cmd) { $ung += $cmd.Path }
+  }
   foreach ($u in $ung) {
     if (& $chay $u) { return $u }
   }

@@ -49,7 +49,8 @@ def tao_resolver_gia(root, target=OPCOS_STATION):
         if args[0] == "slot":
             assert args[2:4] == ["channels_root", "--path-only"]
             slot = manifest["slots"]["channels_root"]
-            override = os.environ.get(slot["legacy_env"])
+            override = (os.environ.get("WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT")
+                        or os.environ.get(slot["legacy_env"]))
             base = Path(override) if override else base / slot["path"]
         else:
             assert args[0] == "station" and len(args) == 4
@@ -206,16 +207,21 @@ def test_root_da_khai_nhung_thieu_resolver_thi_dung(checkout, tmp_path, monkeypa
 
 def test_uu_tien_station_bien_rieng_roi_cau_hinh(checkout, tmp_path, monkeypatch):
     dat_opcos_gia(monkeypatch, tmp_path, tmp_path / "workspaces")
-    (checkout / "workspace.station.json").unlink()
+    manifest = checkout / "workspace.station.json"
+    manifest.unlink()
     cli, env, config = (tmp_path / name for name in ("cli", "env", "config"))
     (checkout / "studio.local.json").write_text(
         json.dumps({"mode": "separate", "station_path": str(config)}), encoding="utf-8")
     monkeypatch.setenv("MARKETING_STUDIO_DATA", str(env))
-    scenarios = [(cli, ("--station", str(cli))), (env, ())]
-    for target, args in scenarios:
-        result = chay_init(checkout, "--dry-run", *args)
-        assert result.returncode == 0, result.stderr
-        assert Path(json.loads(result.stdout)["station"]) == target
+    result = chay_init(checkout, "--dry-run", "--station", str(cli))
+    assert result.returncode == 0, result.stderr
+    assert Path(json.loads(result.stdout)["station"]) == cli
+    assert "WS_BAD_MANIFEST" in chay_init(checkout, "--dry-run").stderr
+    manifest.write_text(json.dumps(MANIFEST), encoding="utf-8")
+    result = chay_init(checkout, "--dry-run")
+    assert result.returncode == 0, result.stderr
+    assert Path(json.loads(result.stdout)["station"]) == env
+    manifest.unlink()
     monkeypatch.delenv("MARKETING_STUDIO_DATA")
     result = chay_init(checkout, "--dry-run")
     assert result.returncode == 0, result.stderr

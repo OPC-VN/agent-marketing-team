@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import venv
 from pathlib import Path
 
 import pytest
@@ -259,12 +260,17 @@ def test_campaign_run_runtime(ten, mode, sandbox_home, tmp_path, monkeypatch):
     shutil.copyfile(source, run)
     config = repo / "scripts/pipeline/campaign_cfg.py"
     config.parent.mkdir(parents=True)
+    guard = repo / "scripts/lib/station_target.py"
+    guard.parent.mkdir()
+    shutil.copyfile(ROOT / "scripts/lib/station_target.py", guard)
     config.write_text(
         "import pathlib, sys\n"
-        "pathlib.Path(sys.argv[-1]).write_text('{\"runner\": \"stub.ps1\"}', encoding='utf-8')\n",
+        "pathlib.Path(sys.argv[-1]).write_text('{\"runner\": \"stub.ps1\"}', encoding='utf-8')\n"
+        "print('config-python=' + sys.executable)\n",
         encoding="utf-8",
     )
     monkeypatch.delenv("MARKETING_STUDIO_PY", raising=False)
+    monkeypatch.delenv("OPCOS_RUNTIME", raising=False)
     opcos = sandbox_home / "OpcOS"
     if mode.startswith("opcos"):
         (opcos / "system").mkdir(parents=True)
@@ -272,16 +278,9 @@ def test_campaign_run_runtime(ten, mode, sandbox_home, tmp_path, monkeypatch):
             monkeypatch.setenv("OPCOS_ROOT", str(opcos))
         if mode == "opcos-override":
             monkeypatch.setenv("MARKETING_STUDIO_PY", sys.executable)
-        venv = opcos / "runtime/venvs/agent-marketing-team"
-        if os.name == "nt":
-            shim = venv / "Scripts/python.cmd"
-            body = f'@echo off\necho runtime-python\n"{sys.executable}" %*\n'
-        else:
-            shim = venv / "bin/python"
-            body = f'#!/bin/sh\necho runtime-python\nexec "{sys.executable}" "$@"\n'
-        shim.parent.mkdir(parents=True)
-        shim.write_text(body, encoding="utf-8")
-        shim.chmod(0o755)
+        runtime_venv = opcos / "runtime/venvs/agent-marketing-team"
+        venv.EnvBuilder(with_pip=False, symlinks=False).create(runtime_venv)
+        runtime_python = runtime_venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         shared = opcos / "runtime/engines/agent-marketing-team"
     else:
         monkeypatch.setenv("MARKETING_STUDIO_PY", sys.executable)
@@ -309,7 +308,8 @@ def test_campaign_run_runtime(ten, mode, sandbox_home, tmp_path, monkeypatch):
     out = result.stdout.splitlines()
     assert ("legacy-engine" if mode == "legacy-engine" else "shared-engine") in out
     if mode.startswith("opcos"):
-        assert ("runtime-python" in out) == (mode != "opcos-override")
+        expected_python = sys.executable if mode == "opcos-override" else runtime_python
+        assert f"config-python={expected_python}" in out
     else:
         assert any("Standalone" in line for line in out)
 

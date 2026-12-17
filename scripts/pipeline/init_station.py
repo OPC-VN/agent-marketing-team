@@ -148,10 +148,10 @@ def tram_ngoai_co_san():
 
     KHÔNG ghi gì, không tạo gì — chỉ đọc biến. Không dò thư mục nào trong nhà người dùng.
     """
-    ly_do = [b for b in BIEN_NHAN_DIEN if (os.environ.get(b) or "").strip()]
+    ly_do = [b for b in (SP.SLOT_ENV, *BIEN_NHAN_DIEN) if (os.environ.get(b) or "").strip()]
     if ly_do:
-        bien_tram = (os.environ.get("MARKETING_STUDIO_DATA") or "").strip()
-        goc = SP.root(bien_tram) if bien_tram else None
+        override = SP.channels_override()
+        goc = override[0] if override else None
         return goc, "biến " + ", ".join(ly_do) + " đã đặt"
     return None
 
@@ -274,7 +274,7 @@ def chon_duong_separate(dx, ask=None, non_interactive=False, yes=False, hoi_xac_
         return Path(dx[1]), f"người dùng nhận đề xuất từ {nguon} → {dx[1]}"
     if dx:
         _reject_bare_choice(tra)
-    return Path(os.path.abspath(os.path.expanduser(tra))), "người dùng nhập đường trạm"
+    return SP.kiem_dich(Path(tra).expanduser().absolute()), "người dùng nhập đường trạm"
 
 
 def _tram_nhung_mang_dau(repo):
@@ -311,7 +311,7 @@ def _giu_hay_chuyen(repo, dx, yes, co_nguoi, ask):
     hai_tram = (Path(oc) / SP.SO_KENH).is_file()
     ly = "trạm trong repo đã mang dấu: dữ liệu có sẵn thắng OPCOS_WORKSPACES"
     if both_moi:             # không hỏi, không gợi `migrate`: dời `workspaces/` rỗng là vô nghĩa
-        return Choice("embedded", st.resolve(), ly)
+        return Choice("embedded", SP.kiem_dich(st), ly)
     then = None
     if co_nguoi and not yes:
         cau = OLD_STATION_PROMPT.format(path=st, oc=oc)
@@ -323,7 +323,7 @@ def _giu_hay_chuyen(repo, dx, yes, co_nguoi, ask):
             then = oc
     if not then:
         SC.log(_dong_giu(st, oc, hai_tram))
-    return Choice("embedded", st.resolve(), ly, then)
+    return Choice("embedded", SP.kiem_dich(st), ly, then)
 
 
 def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=False):
@@ -435,7 +435,7 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
         nhac = SP.goi_y_doi_bo_cuc(repo)
         if nhac:
             SC.log("[init] " + nhac)
-        return Choice("embedded", st.resolve(), ly_do)
+        return Choice("embedded", SP.kiem_dich(st), ly_do)
     if not thu_opcos:
         dx = SP.goc_opcos()
     goc, ly = chon_duong_separate(dx, ask_duong, non_interactive, yes, hoi_xac_nhan=hoi_xac_nhan)
@@ -603,6 +603,7 @@ def do_init(station=None, mode=None, yes=False, existing=False, dry_run=False, a
             non_interactive=False) -> dict:
     ch = chon_che_do(station=station, mode=mode, yes=yes, ask=ask, non_interactive=non_interactive)
     mode, st, ly_do = ch
+    st = SP.kiem_dich(st)
     then = getattr(ch, "then_migrate", None)    # chỉ có khi người dùng chọn CHUYỂN trạm cũ
     repo = SP.repo_root()
     if mode == "separate" and not station and (st / SP.SO_KENH).is_file():
@@ -615,11 +616,19 @@ def do_init(station=None, mode=None, yes=False, existing=False, dry_run=False, a
             + SC.GOI_Y_DU_LIEU_CU)
     if dry_run:
         return kq
+    if repo:
+        repo = SP.kiem_dich(repo, source="repo ghi cấu hình trạm")
+        SP.kiem_dich(repo / SP.LOCAL_CONFIG, source="cấu hình trạm", within=repo)
+        if mode == "embedded" and not then:
+            SP.kiem_dich(repo / ".env", source="cấu hình embedded", within=repo)
     _kiem_cho_dung(st, existing)
     da_tao = kq["created"]
     if not existing:
-        _mkdir_don_neu_hong(st)
         t = cay_mau(repo)
+        if t:
+            for path in t.rglob("*"):
+                SP.kiem_dich(st / path.relative_to(t), source="cây mẫu của trạm", within=st)
+        _mkdir_don_neu_hong(st)
         if t:
             _chep_cay(t, st, da_tao)
         else:

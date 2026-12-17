@@ -484,8 +484,11 @@ def upload_engine_dir(env=None, registry=True, home=None, here=None):
     if env is None and here is None:
         sp = _sp()
         if sp:
-            if data:
-                data = str(sp.root(_expand(data)))
+            override = sp.channels_override()
+            if override:
+                data = str(override[0])
+            elif data:
+                data = str(sp.kiem_dich(data, source=sp.LEGACY_ENV))
             else:
                 resolved = sp.goc_opcos()
                 if resolved:

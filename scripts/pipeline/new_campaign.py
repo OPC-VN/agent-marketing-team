@@ -71,7 +71,7 @@ def main(argv=None) -> int:
 
     try:
         channel = SP.channel_dir(a.channel, a.station)
-    except KeyError as e:
+    except (KeyError, SP.StudioPathsError) as e:
         sys.stderr.write(f"{e}\n")
         return 2
     if not (channel / "channel.yml").is_file():
@@ -86,7 +86,12 @@ def main(argv=None) -> int:
         sys.stderr.write(f"--pillar {a.pillar!r} không có trong channel.yml:pillars {pillars}\n")
         return 2
 
-    dest = channel / a.id
+    try:
+        dest = SP.kiem_dich(channel / a.id, source="thư mục chiến dịch", within=channel)
+        SP.kiem_dich(channel / "CAMPAIGNS.md", source="sổ chiến dịch", within=channel)
+    except SP.StudioPathsError as e:
+        sys.stderr.write(f"{e}\n")
+        return 2
     if (dest / "campaign.md").exists():
         sys.stderr.write(f"đã có chiến dịch ở {dest} — dừng, không ghi đè\n")
         return 2

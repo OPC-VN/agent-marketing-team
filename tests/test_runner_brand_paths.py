@@ -49,6 +49,9 @@ def _ban_sao_khong_registry(dich: Path) -> Path:
                               "— mã trôi, sửa fixture cho khớp")
     dich.parent.mkdir(parents=True, exist_ok=True)
     dich.write_bytes(goc.replace(_DONG_REGISTRY, "$null").encode("utf-8"))
+    guard = dich.parent.parent / "lib" / "station_target.py"
+    guard.parent.mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "scripts/lib/station_target.py", guard)
     return dich
 
 
@@ -73,7 +76,7 @@ def bo_cuc(tmp_path):
     (mkt / "scripts" / "runners").mkdir(parents=True)
     _ban_sao_khong_registry(mkt / "scripts" / "runners" / "brand-paths.ps1")
     _viet(mkt / "scripts" / "pipeline" / "campaign_cfg.py")
-    (mkt / "scripts" / "lib").mkdir(parents=True)
+    (mkt / "scripts" / "lib").mkdir(parents=True, exist_ok=True)
     _viet(mkt / "install.ps1")
     _viet(mkt / "pyproject.toml", '[project]\nname = "agent-marketing-team"\n')
     _viet(mkt / "studio.local.json", '{"mode": "embedded"}')
@@ -179,7 +182,7 @@ def bo_cuc_trong(tmp_path, sandbox_home):
     mkt = cha / "ban-marketing"
     _ban_sao_khong_registry(mkt / "scripts" / "runners" / "brand-paths.ps1")
     _viet(mkt / "scripts" / "pipeline" / "campaign_cfg.py")
-    (mkt / "scripts" / "lib").mkdir(parents=True)
+    (mkt / "scripts" / "lib").mkdir(parents=True, exist_ok=True)
     _viet(mkt / "install.ps1")
     _viet(mkt / "pyproject.toml", '[project]\nname = "agent-marketing-team"\n')
     # Nhà giả mang dấu ở MỌI thư mục cũ mà bản trước dò.

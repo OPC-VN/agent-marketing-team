@@ -309,7 +309,8 @@ def _kiem_dich_trong_nguon(dich: Path, ws: Path) -> None:
     """Đích nằm TRONG (hoặc trùng) trạm nguồn: dời một cây vào chính nó là vô nghĩa và để lại
     thư mục rỗng/nửa vời. Từ chối trước khi đụng byte nào."""
     nguon = ws.resolve()
-    if dich == nguon or nguon in dich.parents:
+    that = SP.kiem_dich(dich.absolute(), source="đích dời kho kênh")
+    if that == nguon or nguon in that.parents:
         raise SC.ContractError(
             f"thư mục đích {dich} nằm trong chính trạm nguồn {nguon} — chọn chỗ NGOÀI repo "
             "(--station). Chưa đụng gì.")
@@ -427,6 +428,7 @@ def migrate_sang_separate(station=None, kho_secret=None, ask=None, non_interacti
     repo = SP.repo_root()
     if not repo:
         raise SC.ContractError("không xác định được gốc repo (đặt MARKETING_STUDIO_HOME).")
+    repo = SP.kiem_dich(repo, source="repo ghi cấu hình dời trạm")
     if SP.mode(repo) != "embedded":
         raise SC.ContractError(
             f"máy này không ở chế độ embedded (đang: {SP.mode(repo) or 'chưa cài'}) — "
@@ -441,7 +443,7 @@ def migrate_sang_separate(station=None, kho_secret=None, ask=None, non_interacti
             requested_stat = os.lstat(requested_target)
             if _link_or_reparse(requested_stat):
                 raise SC.ContractError(f"đích {requested_target} là liên kết/điểm nối — chọn đường khác; chưa đụng gì.")
-        dich = requested_target.resolve()
+        dich = SP.kiem_dich(requested_target.absolute(), source="đích dời kho kênh")
     else:
         dich = _hoi_noi_doi(repo, ws, ask, non_interactive)
     _kiem_dich_trong_nguon(dich, ws)
