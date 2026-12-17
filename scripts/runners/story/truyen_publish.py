@@ -266,14 +266,13 @@ def set_thumbnail(yu, video_id, video_path, thumb_at, attempts=4):
     return False
 
 
-def _load_uploader(token):
-    """Chỉ dùng khi đăng hoặc đổi ảnh. Dừng nếu thiếu bộ tải lên đã qua kiểm."""
-    engine = truyen_paths.upload_engine_dir(require_uploader=True)
+def _load_uploader(token, engine):
+    """Nạp bộ tải lên từ engine đã xác minh."""
     os.environ["YT_TOKEN_PATH"] = token
     sys.path.insert(0, engine)
     import youtube_upload
 
-    return youtube_upload, engine
+    return youtube_upload
 
 
 def main(argv=None):
@@ -308,11 +307,16 @@ def main(argv=None):
             sys.exit("--set-thumb-only cần --video-id")
         if not os.path.isfile(args.video):
             sys.exit(f"Không thấy video: {args.video}")
-        yu, _ = _load_uploader(args.token)
+        engine = truyen_paths.upload_engine_dir(require_uploader=True)
+        yu = _load_uploader(args.token, engine)
         return 0 if set_thumbnail(yu, args.video_id, args.video, args.thumb_at) else 1
 
     if not args.manifest:
         sys.exit("cần --manifest (hoặc --set-thumb-only --video-id để chỉ đặt ảnh).")
+    if not args.dry_run:
+        if not os.path.isfile(args.video):
+            sys.exit(f"Không thấy video: {args.video}")
+        engine = truyen_paths.upload_engine_dir(require_uploader=True)
     title, desc, first, last = build(args.manifest, args.cache_dir or None,
                                      args.playlist, args.title_prefix,
                                      with_hook=not args.dry_run or args.with_hook)
@@ -321,11 +325,9 @@ def main(argv=None):
     if args.dry_run:
         return 0
 
-    if not os.path.isfile(args.video):
-        sys.exit(f"Không thấy video: {args.video}")
     # trỏ youtube_upload sang TOKEN kênh truyện TRƯỚC khi import
     os.environ["YT_PLAYLIST_DESC"] = INTRO_LONG  # intro tĩnh (tác phẩm/nhân vật/cấp độ) sống ở PLAYLIST
-    yu, engine = _load_uploader(args.token)
+    yu = _load_uploader(args.token, engine)
 
     if not os.path.isfile(args.token):
         _up = os.path.join(engine, 'youtube_upload.py')

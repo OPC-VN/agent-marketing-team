@@ -502,6 +502,8 @@ def upload_engine_dir(env=None, registry=True, home=None, here=None, *, require_
         store = override[0]
     elif legacy or resolved:
         store = sp.kiem_dich(legacy or resolved[1], source="kho kênh truyện")
+        if resolved:
+            sp.require_channels_registry(store)
     else:
         store = None
     for parent in dict.fromkeys(p for p in (store, repo_engine) if p is not None):
