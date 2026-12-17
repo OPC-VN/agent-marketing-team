@@ -1,6 +1,7 @@
 """Rào đường dẫn kho kênh dùng chung cho Python và các điểm vào PowerShell."""
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -15,6 +16,10 @@ CACHES = ("/.gemini/config/plugins/", "/.claude/plugins/cache/",
 
 class StationTargetError(ValueError):
     """Đường kho chưa qua kiểm, không được dùng để đọc/ghi dữ liệu."""
+
+
+class StationUnavailable(StationTargetError):
+    """Chưa có kho đủ điều kiện chạy."""
 
 
 def validate_station_target(path: str | Path, *, source: str = "kho kênh",
@@ -65,14 +70,20 @@ def _opcos_store(*, override: bool) -> Path | None:
             selected = sp.channels_override()
             return selected[0] if selected else None
         mapped = sp.goc_opcos()
-        return Path(mapped[1]) if mapped else None
+        if mapped:
+            store = Path(mapped[1])
+            sp.require_channels_registry(store)
+            return store
+        return None
+    except sp.SC.StationMissing as error:
+        raise StationUnavailable(str(error)) from error
     except sp.StudioPathsError as error:
         raise StationTargetError(str(error)) from error
 
 
-def campaign_store(*, campaign=None, snapshot=None, engine=None, fallback=None, local=None,
-                   embedded=False, defer_local=False) -> Path | None:
-    """Chọn và kiểm cùng một kho khi vào chiến dịch hoặc gọi runner trực tiếp."""
+def campaign_location(*, campaign=None, snapshot=None, engine=None, fallback=None, local=None,
+                      embedded=False, defer_local=False) -> tuple[Path, Path | None] | None:
+    """Chọn kho và trả kênh ngoài đã xác minh, nếu chiến dịch thuộc một kênh như vậy."""
     config = Path(snapshot).absolute() if snapshot else None
     if campaign:
         declared = Path(campaign)
@@ -110,20 +121,25 @@ def campaign_store(*, campaign=None, snapshot=None, engine=None, fallback=None, 
     else:
         store = validate_station_target(fallback) if fallback else None
     if store is None:
-        raise StationTargetError(
+        raise StationUnavailable(
             "WS_STATION_UNSET: khong xac dinh duoc tram. Kiem tra CHANNELS.md "
             "hoac dat MARKETING_STUDIO_DATA.")
 
-    if actual and (contextual or configured or slot) and not actual.is_relative_to(store):
+    channel = None
+    require_registration = contextual or configured or slot
+    if (actual and not actual.is_relative_to(store)
+            and (require_registration or (store / "CHANNELS.md").is_file())):
         sp = _studio_paths()
         try:
-            registered = any(actual.is_relative_to(c["dir"]) for c in sp.channels(store))
+            # Khi có khai lồng nhau, chọn kênh gần chiến dịch nhất.
+            matches = (c["dir"] for c in sp.channels(store) if actual.is_relative_to(c["dir"]))
+            channel = max(matches, key=lambda path: len(path.parts), default=None)
         except sp.StudioPathsError as error:
             raise StationTargetError(str(error)) from error
-        if not registered:
+        if require_registration and channel is None:
             raise StationTargetError(
                 "WS_SLOT_OUTSIDE_STATION: chiến dịch nằm ngoài kho và các kênh đã khai.")
-    return store
+    return store, channel
 
 
 def _main(argv):
@@ -137,7 +153,16 @@ def _main(argv):
     parser.add_argument("--local")
     parser.add_argument("--embedded", action="store_true")
     parser.add_argument("--defer-local", action="store_true")
-    return campaign_store(**vars(parser.parse_args(argv)))
+    parser.add_argument("--json", action="store_true")
+    args = vars(parser.parse_args(argv))
+    as_json = args.pop("json")
+    location = campaign_location(**args)
+    if location is None:
+        return None
+    store, channel = location
+    if as_json:
+        return json.dumps({"store": str(store), "channel": str(channel) if channel else None})
+    return store
 
 
 if __name__ == "__main__":
@@ -145,6 +170,9 @@ if __name__ == "__main__":
     sys.stderr.reconfigure(encoding="utf-8")
     try:
         selected = _main(sys.argv[1:])
+    except StationUnavailable as error:
+        print(error, file=sys.stderr)
+        sys.exit(3)
     except (ValueError, RuntimeError, OSError) as error:
         sys.exit(str(error))
     if selected is None:

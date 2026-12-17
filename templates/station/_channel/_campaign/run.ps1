@@ -173,6 +173,10 @@ $station = & {
   $ErrorActionPreference = 'Continue'
   & $python -I -B $guardPy --campaign $cam --snapshot $snap
 } | Select-Object -Last 1
+if ($LASTEXITCODE -eq 3) {
+  Write-Host 'run.ps1: chua co kho kenh de chay. Co du lieu cu o noi khac? Dung --station <duong>.'
+  exit 3
+}
 if ($LASTEXITCODE -ne 0 -or -not $station) {
   throw 'run.ps1: kho kenh khong qua kiem tra dich.'
 }

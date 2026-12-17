@@ -343,6 +343,13 @@ def tram_opcos() -> Path | None:
     return Path(d[1]) if d and (Path(d[1]) / SO_KENH).is_file() else None
 
 
+def require_channels_registry(store: Path) -> None:
+    """Kiểm kho mặc định đã sẵn sàng để runner dùng."""
+    registry = kiem_dich(store / SO_KENH, source="sổ kênh", within=store)
+    if not registry.is_file():
+        raise SC.StationMissing(f"WS_SLOT_MISSING: Kho kênh {store} thiếu {SO_KENH}.")
+
+
 # ── runtime/ của OpcOS (hợp đồng `runtime-resource-v1`) ────────────────────────────────
 #
 # Máy có OpcOS cất venv/engine ở `R` (runtime). Repo này không SỞ HỮU gì ở đó — chỉ `use` venv giọng của
@@ -771,9 +778,12 @@ def post_id(content_id: str, channel: str, post_format: str) -> str:
 if __name__ == "__main__":
     try:
         kho_kenh, nguon = resolve_station()
-        if nguon == "channels_root" and not (kho_kenh / SO_KENH).is_file():
-            raise StudioPathsError(f"Kho kênh {kho_kenh} thiếu {SO_KENH}.")
+        if nguon == "channels_root":
+            require_channels_registry(kho_kenh)
         print(kho_kenh)
+    except SC.StationMissing as error:
+        print(error, SC.GOI_Y_DU_LIEU_CU, file=sys.stderr)
+        sys.exit(error.code)
     except StudioPathsError as error:
         print(error, file=sys.stderr)
         sys.exit(error.code)

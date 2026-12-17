@@ -213,7 +213,7 @@ function Get-StationRoot {
   $py = Find-Python -Repo $script:RepoRoot -RuntimeRoot (Get-OpcosRuntimeRoot)
   if (-not $py) { throw 'Get-StationRoot: can Python 3.10+ de kiem kho kenh.' }
   $guard = Join-Path $script:EngineDir 'station_target.py'
-  $options = @()
+  $options = @('--json')
   if ($script:StationHint) { $options += @('--snapshot', $script:StationHint) }
   if ($script:RepoRoot) {
     $repoGuard = Join-Path (Join-Path (Join-Path $script:RepoRoot 'scripts') 'lib') 'station_target.py'
@@ -249,8 +249,13 @@ function Get-StationRoot {
     if ($local) { $options += @('--local', $local) }
     $checked = & $choose @options | Select-Object -Last 1
   }
+  if ($LASTEXITCODE -eq 3) {
+    throw 'Get-StationRoot: chua co kho kenh de chay. Co du lieu cu o noi khac? Dung --station <duong>.'
+  }
   if ($LASTEXITCODE -ne 0 -or -not $checked) { throw 'Get-StationRoot: kho kenh khong qua kiem tra dich.' }
-  return $checked
+  $location = $checked | ConvertFrom-Json -ErrorAction Stop
+  $script:CampaignChannel = $location.channel
+  return $location.store
 }
 
 function Get-VoiceStation {
@@ -680,6 +685,13 @@ function Get-BrandDir {
   param([Parameter(Mandatory)][string]$Brand, [string]$Config = '')
 
   $tram = if ($script:Station) { $script:Station } else { Get-StationRoot }
+  if ($script:CampaignChannel) {
+    if (-not (Test-Path -LiteralPath $script:CampaignChannel -PathType Container)) {
+      throw 'Get-BrandDir: khong thay thu muc kenh ngoai da xac minh.'
+    }
+    $script:BrandSrc = 'NEW'
+    return $script:CampaignChannel
+  }
   $map  = @{ 'ai' = 'ai-news'; 'data' = 'data-news'; 'repo' = (Join-Path 'ai-news' 'hot-repo') }
 
   $channel = $map[$Brand]

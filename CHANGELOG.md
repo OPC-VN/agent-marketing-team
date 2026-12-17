@@ -13,6 +13,8 @@ Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject
   `runtime/venvs/` trước Python hệ thống. Bản cài độc lập dùng runtime của repo.
 - Dùng chung cách chọn kho cho hai điểm vào chiến dịch, kiểm đích trước khi ghi và
   dừng runner truyện khi thiếu bộ kiểm. Bản cài độc lập giữ kho đã cấu hình.
+- Runner dùng đường thật của kênh ngoài đã đăng ký và yêu cầu sổ kênh trước khi
+  dùng slot OpcOS mặc định. Lệnh xem trước truyện chạy được khi thiếu bộ tải lên.
 
 - **Tái cấu trúc ba trạm (voice-station-restructure TK3, nhánh `feat/voice-restructure`).** (1) Giọng là CẤU HÌNH:
   runner tin đọc `-Profile` → `campaign.md: runtime.voice_profile` → `channel.yml: voice_profile` → mặc định của
