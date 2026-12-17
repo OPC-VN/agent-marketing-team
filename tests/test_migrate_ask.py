@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from test_opcos_station import OPCOS_STATION, dat_opcos_gia
+from test_opcos_station import OPCOS_CHANNELS, dat_opcos_gia
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -158,7 +158,7 @@ def _inject_config_write_error(monkeypatch, repo, callback=None, opaque=False):
 def test_goi_y_la_opcos_workspaces_marketing_khi_co_bien(repo_git, tmp_path, monkeypatch):
     dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "kho-ws"))
     g = ST.goi_y_dich(repo_git)
-    assert g == (tmp_path / "kho-ws" / OPCOS_STATION).resolve()
+    assert g == (tmp_path / "kho-ws" / OPCOS_CHANNELS).resolve()
     assert g.is_absolute()
 
 
@@ -166,7 +166,7 @@ def test_goi_y_bien_tuong_doi_van_ra_duong_tuyet_doi(repo_git, tmp_path, monkeyp
     monkeypatch.chdir(tmp_path)
     dat_opcos_gia(monkeypatch, tmp_path, "tuong-doi")
     g = ST.goi_y_dich(repo_git)
-    assert g.is_absolute() and g == (tmp_path / "tuong-doi" / OPCOS_STATION).resolve()
+    assert g.is_absolute() and g == (tmp_path / "tuong-doi" / OPCOS_CHANNELS).resolve()
 
 
 def test_khong_co_bien_thi_KHONG_goi_y_gi_ca(repo_git):
@@ -250,7 +250,7 @@ def test_tuong_tac_enter_nhan_goi_y_roi_y_thi_doi(repo_git, tmp_path, monkeypatc
     dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     ask = _tra_loi("", "y")
     kq = ST.migrate_sang_separate(kho_secret=str(tmp_path / "kho"), ask=ask)
-    dich = (tmp_path / "ws" / OPCOS_STATION).resolve()
+    dich = (tmp_path / "ws" / OPCOS_CHANNELS).resolve()
     assert Path(kq["station"]) == dich
     assert (dich / "kenh-cua-toi" / "channel.yml").is_file()
     assert not (repo_git / SP.WORKSPACE).exists()

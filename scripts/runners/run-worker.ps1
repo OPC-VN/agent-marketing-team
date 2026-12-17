@@ -27,10 +27,10 @@ $env:PYTHONUTF8 = '1'
 function Find-Python {
   # CHÉP NGUYÊN giữa các .ps1 của repo (PS 5.1 không có module chung); cổng
   # tests/test_ps1_portable.py giữ mọi bản giống hệt nhau. Thứ tự dò:
-  #   MARKETING_STUDIO_PY -> <repo>/.venv -> python -> python3 -> py
+  #   MARKETING_STUDIO_PY -> venv runtime (nếu có) -> <repo>/.venv -> python -> python3 -> py
   # Mỗi ứng viên phải CHẠY được và tự khai là Python 3.10+: trên Windows `python3` có
   # thể là stub của Microsoft Store — Get-Command thấy, chạy thì hỏng.
-  param([string]$Repo)
+  param([string]$Repo, [string]$RuntimeVenv)
   $chay = {
     param([string]$exe)
     # Chuyen huong luong loi cua LENH NGOAI duoi `Stop`: PS 5.1 boc tung dong stderr thanh
@@ -58,11 +58,14 @@ function Find-Python {
     return $null
   }
   $ung = @()
-  if ($Repo) {
+  $venvs = @($RuntimeVenv)
+  if ($Repo) { $venvs += (Join-Path $Repo '.venv') }
+  foreach ($venv in $venvs) {
+    if (-not $venv) { continue }
     foreach ($con in @('Scripts', 'bin')) {
-      $thu = Join-Path (Join-Path $Repo '.venv') $con
-      if (Test-Path $thu) {
-        $ung += @(Get-ChildItem -Path $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
+      $thu = Join-Path $venv $con
+      if (Test-Path -LiteralPath $thu -PathType Container) {
+        $ung += @(Get-ChildItem -LiteralPath $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
           Where-Object { $_.BaseName -eq 'python' -or $_.BaseName -eq 'python3' } |
           Sort-Object Name | ForEach-Object { $_.FullName })
       }
@@ -72,7 +75,7 @@ function Find-Python {
   foreach ($u in $ung) {
     if (& $chay $u) { return $u }
   }
-  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, .venv, python, python3, py) -> DUNG.'
+  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, venv runtime, .venv, python, python3, py) -> DUNG.'
   return $null
 }
 

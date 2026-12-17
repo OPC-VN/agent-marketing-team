@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from test_opcos_station import OPCOS_STATION, dat_opcos_gia
+from test_opcos_station import OPCOS_CHANNELS, dat_opcos_gia
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
@@ -483,19 +483,18 @@ def test_hang_duong_tracked_KHONG_ngan_hon_thuc_te():
 
 # ── check `opcos-station` (OPCOS_WORKSPACES) ─────────────────────────────
 
-def test_doctor_hints_init_when_opcos_station_unused(may, repo_gia, tmp_path, monkeypatch):
-    ws = tmp_path / "ws" / OPCOS_STATION
+def test_doctor_uses_channels_root_without_legacy_env(may, repo_gia, tmp_path, monkeypatch):
+    ws = tmp_path / "ws" / OPCOS_CHANNELS
     ws.mkdir(parents=True)
     (ws / "CHANNELS.md").write_text("x", encoding="utf-8")
     dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
-    monkeypatch.delenv("MARKETING_STUDIO_DATA")             # nguồn rơi về `default`
+    monkeypatch.delenv("MARKETING_STUDIO_DATA")
     kq = DR.kham()
-    dong = [x for x in kq["warn"] + kq["info"] if "init_station.py --mode separate --station" in x]
-    assert len(dong) == 1 and str(ws) in dong[0], kq
+    assert any(str(ws) in line and "channels_root" in line for line in kq["info"]), kq
 
 
 def test_doctor_silent_when_station_env_set(may, tmp_path, monkeypatch):
-    ws = tmp_path / "ws" / OPCOS_STATION
+    ws = tmp_path / "ws" / OPCOS_CHANNELS
     ws.mkdir(parents=True)
     (ws / "CHANNELS.md").write_text("x", encoding="utf-8")
     dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
@@ -504,7 +503,7 @@ def test_doctor_silent_when_station_env_set(may, tmp_path, monkeypatch):
 
 
 def test_doctor_notes_opcos_dir_without_marker(may, tmp_path, monkeypatch):
-    (tmp_path / "ws" / OPCOS_STATION).mkdir(parents=True)
+    (tmp_path / "ws" / OPCOS_CHANNELS).mkdir(parents=True)
     dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = DR.kham()
     dong = [x for x in kq["warn"] + kq["info"] if "OPCOS_WORKSPACES" in x]

@@ -1,1 +1,34 @@
-{"version": 1, "repo_key": "agent-marketing-team", "station_env": "WS_AGENT_MARKETING_TEAM", "area_id": "marketing"}
+{
+  "version": 2,
+  "repo_key": "agent-marketing-team",
+  "station_env": "WS_AGENT_MARKETING_TEAM",
+  "area_id": "marketing_workspace",
+  "station_kind": "department",
+  "slots": {
+    "campaigns": {"path": "01_CAMPAIGNS"},
+    "creative_assets": {"path": "02_CREATIVE_PRODUCTION"},
+    "seo_web": {"path": "03_SEO_WEBSITE"},
+    "social_content": {"path": "04_SOCIAL_CONTENT"},
+    "channels_root": {"path": "04_SOCIAL_CONTENT/channels", "legacy_env": "MARKETING_STUDIO_DATA"},
+    "editorial_calendar": {"path": "04_SOCIAL_CONTENT/Editorial_Calendar"},
+    "email": {"path": "05_EMAIL_NEWSLETTERS"},
+    "events": {"path": "06_EVENTS_WEBINARS"},
+    "pr_media": {"path": "07_PR_MEDIA_RELATIONS"},
+    "analytics": {"path": "08_MARKETING_ANALYTICS"},
+    "meetings": {"path": "99_MEETING_NOTES"},
+    "state": {"path": ".station"}
+  },
+  "standalone_scaffold": [
+    "01_CAMPAIGNS",
+    "02_CREATIVE_PRODUCTION",
+    "03_SEO_WEBSITE",
+    "04_SOCIAL_CONTENT/channels",
+    "04_SOCIAL_CONTENT/Editorial_Calendar",
+    "05_EMAIL_NEWSLETTERS",
+    "06_EVENTS_WEBINARS",
+    "07_PR_MEDIA_RELATIONS",
+    "08_MARKETING_ANALYTICS",
+    "99_MEETING_NOTES",
+    ".station"
+  ]
+}

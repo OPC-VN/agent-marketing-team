@@ -151,7 +151,7 @@ def tram_ngoai_co_san():
     ly_do = [b for b in BIEN_NHAN_DIEN if (os.environ.get(b) or "").strip()]
     if ly_do:
         bien_tram = (os.environ.get("MARKETING_STUDIO_DATA") or "").strip()
-        goc = Path(bien_tram).expanduser().resolve() if bien_tram else None
+        goc = SP.root(bien_tram) if bien_tram else None
         return goc, "biến " + ", ".join(ly_do) + " đã đặt"
     return None
 
@@ -350,7 +350,7 @@ def chon_che_do(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
     ask_duong = ask            # câu hỏi ĐƯỜNG dùng bàn phím riêng, không dùng chung câu hỏi chế độ
     co_nguoi = ask is not None or (not non_interactive and _co_nguoi_tra_loi())
     if station:
-        return Choice("separate", Path(station).expanduser().resolve(), "--station")
+        return Choice("separate", SP.root(station), "--station")
     ngoai = tram_ngoai_co_san()
     co_tram_rieng = bool(ngoai and ngoai[0])
     truoc = SP.mode(repo) if repo and not mode and not co_tram_rieng else None

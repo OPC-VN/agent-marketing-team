@@ -477,12 +477,24 @@ def ff_exe(name, env=None, registry=True, platform=None, is_file=os.path.isfile,
 
 
 def upload_engine_dir(env=None, registry=True, home=None, here=None):
-    cands = [os.path.normpath(os.path.join(here or HERE, ".."))]      # repo: scripts/runners
+    repo_engine = os.path.normpath(os.path.join(here or HERE, ".."))
+    if os.path.isfile(os.path.join(repo_engine, "youtube_upload.py")):
+        return repo_engine
     data = getenv("MARKETING_STUDIO_DATA", env, registry)
+    if env is None and here is None:
+        sp = _sp()
+        if sp:
+            if data:
+                data = str(sp.root(_expand(data)))
+            else:
+                resolved = sp.goc_opcos()
+                if resolved:
+                    data = resolved[1]
+    cands = []
     if data:
         cands.append(os.path.join(_expand(data), "engine"))
     cands.append(os.path.normpath(os.path.join(here or HERE, "..", "engine")))
     for c in cands:
         if os.path.isfile(os.path.join(c, "youtube_upload.py")):
             return c
-    return cands[0]      # không có ở đâu: trả ứng viên đầu, import sẽ nổ nói rõ thiếu module
+    return repo_engine  # không có ở đâu: giữ đường import của repo để báo thiếu module

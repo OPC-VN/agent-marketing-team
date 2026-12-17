@@ -221,14 +221,15 @@ function Find-UpToChannels {
   return $null
 }
 
-function Get-StationRoot {
+function Find-StationRoot {
   <#
     Gốc trạm marketing. Thứ tự:
       1. (bản cũ trong trạm) đi LÊN từ thư mục engine tới `CHANNELS.md`
       2. đi LÊN từ bản chụp `-Config` (nằm trong `<chiến dịch>/logs/`)
       3. MARKETING_STUDIO_DATA
       4. `<repo>/studio.local.json: station_path`
-      5. `<repo>/workspaces` (chế độ embedded) khi là thư mục; chưa có thì nhận
+      5. slot channels_root khi đã khai trạm OpcOS
+      6. `<repo>/workspaces` (chế độ embedded) khi là thư mục; chưa có thì nhận
          `<repo>/workspace` (bố cục cũ còn sót) khi có `CHANNELS.md` — cùng luật với
          `studio_paths.tram_nhung`
     Không thấy gì -> NÉM, nêu tên biến. Đoán một thư mục là tạo ra một trạm thứ hai: KHÔNG có
@@ -256,12 +257,32 @@ function Get-StationRoot {
     return $sp
   }
   if ($script:RepoRoot) {
+    if ((-not $lc -or $lc.mode -ne 'embedded') -and
+        ($env:OPCOS_ROOT -or $env:OPCOS_WORKSPACES -or $env:WS_AGENT_MARKETING_TEAM)) {
+      $py = Find-Python -Repo $script:RepoRoot
+      if (-not $py) { throw 'Get-StationRoot: can Python 3.10+ de phan giai channels_root.' }
+      $pathsPy = Join-Path (Join-Path (Join-Path $script:RepoRoot 'scripts') 'lib') 'studio_paths.py'
+      $st = & $py -B $pathsPy | Select-Object -Last 1
+      if ($LASTEXITCODE -ne 0 -or -not $st) {
+        throw 'Get-StationRoot: khong phan giai duoc channels_root. Kiem tra cau hinh OpcOS.'
+      }
+      return $st
+    }
     $moi = Join-Path $script:RepoRoot 'workspaces'
     if (Test-Path -LiteralPath $moi -PathType Container) { return $moi }
     $cu = Join-Path $script:RepoRoot 'workspace'
     if (Test-Path -LiteralPath (Join-Path $cu 'CHANNELS.md')) { return $cu }
   }
   throw 'Get-StationRoot: khong xac dinh duoc tram. Dat MARKETING_STUDIO_DATA (hoac cai che do embedded: <repo>/workspaces). Co du lieu cu o noi khac? Dung --station <duong> (hoac dat MARKETING_STUDIO_DATA).'
+}
+
+function Get-StationRoot {
+  $root = Find-StationRoot
+  $stationPath = [System.IO.Path]::GetFullPath($root).Replace([System.IO.Path]::DirectorySeparatorChar, [char]'/')
+  if ($stationPath -match '/(?:\.codex/plugins|\.claude/plugins/cache|\.gemini/config/plugins|site-packages)(?:/|$)') {
+    throw ('WS_STATION_UNSET: kho kenh nam trong cache plugin: ' + $root)
+  }
+  return $root
 }
 
 function Get-VoiceStation {
@@ -332,10 +353,10 @@ function Get-BgmDir {
 function Find-Python {
   # CHÉP NGUYÊN giữa các .ps1 của repo (PS 5.1 không có module chung); cổng
   # tests/test_ps1_portable.py giữ mọi bản giống hệt nhau. Thứ tự dò:
-  #   MARKETING_STUDIO_PY -> <repo>/.venv -> python -> python3 -> py
+  #   MARKETING_STUDIO_PY -> venv runtime (nếu có) -> <repo>/.venv -> python -> python3 -> py
   # Mỗi ứng viên phải CHẠY được và tự khai là Python 3.10+: trên Windows `python3` có
   # thể là stub của Microsoft Store — Get-Command thấy, chạy thì hỏng.
-  param([string]$Repo)
+  param([string]$Repo, [string]$RuntimeVenv)
   $chay = {
     param([string]$exe)
     # Chuyen huong luong loi cua LENH NGOAI duoi `Stop`: PS 5.1 boc tung dong stderr thanh
@@ -363,11 +384,14 @@ function Find-Python {
     return $null
   }
   $ung = @()
-  if ($Repo) {
+  $venvs = @($RuntimeVenv)
+  if ($Repo) { $venvs += (Join-Path $Repo '.venv') }
+  foreach ($venv in $venvs) {
+    if (-not $venv) { continue }
     foreach ($con in @('Scripts', 'bin')) {
-      $thu = Join-Path (Join-Path $Repo '.venv') $con
-      if (Test-Path $thu) {
-        $ung += @(Get-ChildItem -Path $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
+      $thu = Join-Path $venv $con
+      if (Test-Path -LiteralPath $thu -PathType Container) {
+        $ung += @(Get-ChildItem -LiteralPath $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
           Where-Object { $_.BaseName -eq 'python' -or $_.BaseName -eq 'python3' } |
           Sort-Object Name | ForEach-Object { $_.FullName })
       }
@@ -377,7 +401,7 @@ function Find-Python {
   foreach ($u in $ung) {
     if (& $chay $u) { return $u }
   }
-  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, .venv, python, python3, py) -> DUNG.'
+  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, venv runtime, .venv, python, python3, py) -> DUNG.'
   return $null
 }
 

@@ -575,7 +575,7 @@ def main(argv=None) -> int:
 
     def chay(a):
         if a.cmd == "export":
-            kq = export_station(a.station or SP.root(), a.out, with_git=a.with_git,
+            kq = export_station(SP.root(a.station), a.out, with_git=a.with_git,
                                 logs_state=a.include_logs_state, dry_run=a.dry_run,
                                 for_machine=a.for_machine)
             _in_export(kq)

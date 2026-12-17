@@ -16,10 +16,15 @@ cài.
 
 | | `embedded` — gọn trong repo | `separate` — trạm ngoài repo |
 |---|---|---|
-| **Là gì** | trạm = `<repo>/workspaces/` (cài cùng OpcOS thì trạm là `<OPCOS_WORKSPACES>/marketing`), biến cấu hình = `<repo>/.env` | trạm ở thư mục riêng do bạn chọn (không có đường mặc định ở thư mục nhà), bí mật ở kho secret của máy |
+| **Là gì** | kho kênh = `<repo>/workspaces/`, biến cấu hình = `<repo>/.env` | kho kênh ở thư mục riêng do bạn chọn hoặc ở slot do OpcOS phân giải, bí mật ở kho secret của máy |
 | **Lợi** | mở một folder là thấy hết; không phải đặt biến môi trường; sao lưu một phát | repo luôn sạch (an toàn khi repo là bản public của chính bạn); nhiều máy / nhiều repo dùng chung một trạm; cập nhật repo không đụng nội dung |
 | **Hại** | xoá folder repo là mất luôn nội dung | thêm một chỗ phải nhớ; phải đặt `MARKETING_STUDIO_DATA` cho lịch chạy thấy trạm |
 | **Chọn khi** | một máy, muốn dùng được ngay, không rành kỹ thuật | rành kỹ thuật, nhiều máy, hoặc repo public của chính bạn |
+
+**Trạm trên OpcOS.** Gốc trạm là phòng `<OPCOS_WORKSPACES>/03_MARKETING/`.
+Slot `channels_root` trỏ tới `04_SOCIAL_CONTENT/channels/` trong phòng và chứa `CHANNELS.md`.
+`MARKETING_STUDIO_DATA` và `--station` của các lệnh marketing vẫn chỉ gốc kho kênh.
+Đường tương thích `workspaces/marketing` dẫn tới cùng kho kênh.
 
 **Khuyến nghị cho người mới: `embedded`.** Bấm Enter ở bộ cài là chọn nó.
 
@@ -34,8 +39,8 @@ python scripts/pipeline/init_station.py          # hỏi bạn chọn
 `VIDEO_STATION`, `OMNIVOICE_DIR`, `VIDEO_ROOT`. Chỉ `MARKETING_STUDIO_DATA` cho biết trạm ở
 đâu; các biến còn lại chỉ báo "đã theo mô hình trạm ngoài" nên bộ cài hỏi đường (hoặc đòi
 `--station` khi dùng `--yes` / không có người, trừ khi máy đặt `OPCOS_WORKSPACES`). Chọn `separate` thì không có đường mặc định: có
-`OPCOS_WORKSPACES` thì đề xuất `<biến>/marketing`, không thì hỏi đường. Có người ngồi, máy đặt
-`OPCOS_WORKSPACES`, không `--mode`: Enter/xác nhận ra `<biến>/marketing`; `--yes` và chạy không
+`OPCOS_ROOT` hoặc `OPCOS_WORKSPACES` thì đề xuất slot `channels_root`, không thì hỏi đường. Có người ngồi,
+máy đã khai OpcOS, không `--mode`: Enter/xác nhận dùng slot đó. `--yes` và chạy không
 người cũng ra đó (một dòng nêu đường) — muốn trạm trong repo thì `--mode embedded`; `<repo>/workspaces`
 đã có dữ liệu mà chưa chọn lần nào thì được giữ. Thư mục trạm cũ ẩn trong thư mục cá nhân không còn được dò hay
 tự nhận: trỏ vào bằng `--station <đường>`. Lý do: một repo mà có **hai** trạm thì không ai biết
@@ -69,7 +74,7 @@ từ chối và chưa đụng gì.
 **Đích dời là việc của bạn chọn — lệnh không có đích ngầm.**
 
 - Không khai `--station` và có người ngồi: lệnh **hỏi** nơi dời. Gợi ý (không áp đặt) là
-  `<OPCOS_WORKSPACES>/marketing` nếu biến đó có; không có biến thì **không gợi ý gì** — bạn gõ
+  slot `channels_root` nếu máy đã khai OpcOS. Khi chưa khai thì bạn gõ
   đường (Enter rỗng là dừng). Nó in đường tuyệt đối của đích cùng số file và dung lượng sẽ
   dời, rồi xin `y/N` trước khi dời byte đầu tiên; Enter ở câu xác nhận là **không dời**. Đích
   nằm trong chính trạm nguồn bị từ chối. Đường dán kèm cặp ngoặc kép (Copy as path) vẫn đúng.
