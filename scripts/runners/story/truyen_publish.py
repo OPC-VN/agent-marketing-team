@@ -27,7 +27,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 import truyen_paths  # noqa: E402  — phân giải Windows + macOS
 # Nơi chứa youtube_upload.py dùng chung: `scripts/runners` của repo → <trạm>/engine (bản cũ)
 # (chỉ nhận thư mục CÓ youtube_upload.py). Tên biến giữ AINEWS cho code dưới.
-AINEWS = truyen_paths.upload_engine_dir()
+AINEWS = truyen_paths.upload_engine_dir(require_uploader=True)
 
 # Chỉ là ĐƯỜNG tới token trong kho secret của máy — không mở file ở đây. Không đường lùi
 # viết trong mã: tên tài khoản là dữ liệu của máy, không phải của repo.

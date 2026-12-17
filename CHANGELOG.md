@@ -11,6 +11,8 @@ Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject
 - Khuôn chạy chiến dịch ưu tiên engine dùng chung trong `runtime/engines/` trước
   engine trong kho kênh. Khi có OpcOS, khuôn thử Python của marketing trong
   `runtime/venvs/` trước Python hệ thống. Bản cài độc lập dùng runtime của repo.
+- Dùng chung cách chọn kho cho hai điểm vào chiến dịch, kiểm đích trước khi ghi và
+  dừng runner truyện khi thiếu bộ kiểm. Bản cài độc lập giữ kho đã cấu hình.
 
 - **Tái cấu trúc ba trạm (voice-station-restructure TK3, nhánh `feat/voice-restructure`).** (1) Giọng là CẤU HÌNH:
   runner tin đọc `-Profile` → `campaign.md: runtime.voice_profile` → `channel.yml: voice_profile` → mặc định của

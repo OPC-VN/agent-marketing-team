@@ -186,11 +186,16 @@ def test_p4_station_and_runtime_are_independent(checkout, tmp_path, monkeypatch,
         monkeypatch.delenv("OPCOS_ROOT")
     else:
         monkeypatch.setenv("WS_AGENT_MARKETING_TEAM", str(ws / "03_MARKETING"))
-    kho_kenh(ws / "03_MARKETING" / CHANNELS)
+    store = kho_kenh(ws / "03_MARKETING" / CHANNELS)
+    channel = tmp_path / "external-channel"
+    (store / "CHANNELS.md").write_text(
+        f'---\nchannels:\n  - id: external\n    path: "{channel.as_posix()}"\n---\n',
+        encoding="utf-8",
+    )
     runtime = tmp_path / "runtime elsewhere"
     monkeypatch.setenv("OPCOS_RUNTIME", str(runtime))
     monkeypatch.setenv("MARKETING_STUDIO_PY", sys.executable)
-    run = fake_campaign(checkout, tmp_path / "campaign")
+    run = fake_campaign(checkout, channel / "campaign")
     probe_runner(runtime / "engines/agent-marketing-team/probe.ps1", "shared-runtime")
     result = powershell(run)
     assert result.returncode == 0, result.stdout + result.stderr

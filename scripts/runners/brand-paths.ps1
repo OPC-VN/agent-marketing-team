@@ -208,90 +208,47 @@ function Find-SiblingStation {
   return $null
 }
 
-function Find-UpToChannels {
-  # Đi LÊN từ một thư mục tới thư mục có `CHANNELS.md` (dấu nhận trạm). Không thấy -> $null.
-  param([string]$Start)
-  $d = $Start
-  while ($d) {
-    if (Test-Path -LiteralPath (Join-Path $d 'CHANNELS.md')) { return $d }
-    $cha = Split-Path $d -Parent
-    if ($cha -eq $d) { break }
-    $d = $cha
-  }
-  return $null
-}
-
-function Find-StationRoot {
-  <#
-    Gốc trạm marketing. Thứ tự:
-      1. (bản cũ trong trạm) đi LÊN từ thư mục engine tới `CHANNELS.md`
-      2. đi LÊN từ bản chụp `-Config` (nằm trong `<chiến dịch>/logs/`)
-      3. MARKETING_STUDIO_DATA
-      4. `<repo>/studio.local.json: station_path`
-      5. slot channels_root khi đã khai trạm OpcOS
-      6. `<repo>/workspaces` (chế độ embedded) khi là thư mục; chưa có thì nhận
-         `<repo>/workspace` (bố cục cũ còn sót) khi có `CHANNELS.md` — cùng luật với
-         `studio_paths.tram_nhung`
-    Không thấy gì -> NÉM, nêu tên biến. Đoán một thư mục là tạo ra một trạm thứ hai: KHÔNG có
-    nấc "thư mục cũ trong thư mục nhà" (cùng luật `studio_paths.resolve_station`).
-
-    Nấc 1–2 quan trọng nhất: `run.ps1` cũng đi lên từ thư mục chiến dịch, nên runner và
-    `run.ps1` không bao giờ trỏ HAI trạm khác nhau trong cùng một lượt. Bản trong repo bỏ
-    qua nấc 1: đi lên từ `<repo>/scripts/runners` thì có thể vấp một `CHANNELS.md` lạc ở
-    thư mục cha nào đó.
-  #>
-  param([string]$Python)
-  $contract = (Get-MarketingOpcosRoot) -or $env:WS_AGENT_MARKETING_TEAM
-  $useOverride = $env:WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT -or
-    ($contract -and $env:MARKETING_STUDIO_DATA)
-  $lc = Get-StudioLocal
-  if (-not $useOverride) {
-    if (-not $script:RepoRoot) {
-      $t = Find-UpToChannels $script:EngineDir
-      if ($t) { return $t }
-    }
-    if ($script:StationHint) {
-      $t = Find-UpToChannels (Split-Path $script:StationHint -Parent)
-      if ($t) { return $t }
-    }
-    $v = Get-EnvVar 'MARKETING_STUDIO_DATA'
-    if ($v) { return $v }
-    if ($lc -and $lc.station_path -and -not (Test-TenNhung $lc.station_path $lc)) {
-      $sp = Resolve-Home ([string]$lc.station_path)
-      if (-not [System.IO.Path]::IsPathRooted($sp)) { $sp = Join-Path $script:RepoRoot $sp }
-      return $sp
-    }
-  }
-  if ($script:RepoRoot) {
-    if ($useOverride -or ($contract -and (-not $lc -or $lc.mode -ne 'embedded'))) {
-      $pathsPy = Join-Path (Join-Path (Join-Path $script:RepoRoot 'scripts') 'lib') 'studio_paths.py'
-      $st = & $Python -B $pathsPy | Select-Object -Last 1
-      if ($LASTEXITCODE -ne 0 -or -not $st) {
-        throw 'Get-StationRoot: khong phan giai duoc channels_root. Kiem tra cau hinh OpcOS.'
-      }
-      return $st
-    }
-    $moi = Join-Path $script:RepoRoot 'workspaces'
-    if (Test-Path -LiteralPath $moi -PathType Container) { return $moi }
-    $cu = Join-Path $script:RepoRoot 'workspace'
-    if (Test-Path -LiteralPath (Join-Path $cu 'CHANNELS.md')) { return $cu }
-  }
-  throw 'Get-StationRoot: khong xac dinh duoc tram. Dat MARKETING_STUDIO_DATA (hoac cai che do embedded: <repo>/workspaces). Co du lieu cu o noi khac? Dung --station <duong> (hoac dat MARKETING_STUDIO_DATA).'
-}
-
 function Get-StationRoot {
+  # C?ng b? ch?n v?i run.ps1. Config tr? v?o chi?n d?ch v? ???c ki?m c?ng kho.
   $py = Find-Python -Repo $script:RepoRoot -RuntimeRoot (Get-OpcosRuntimeRoot)
   if (-not $py) { throw 'Get-StationRoot: can Python 3.10+ de kiem kho kenh.' }
-  $root = Find-StationRoot -Python $py
   $guard = Join-Path $script:EngineDir 'station_target.py'
+  $options = @()
+  if ($script:StationHint) { $options += @('--snapshot', $script:StationHint) }
   if ($script:RepoRoot) {
     $repoGuard = Join-Path (Join-Path (Join-Path $script:RepoRoot 'scripts') 'lib') 'station_target.py'
     if (Test-Path -LiteralPath $repoGuard -PathType Leaf) { $guard = $repoGuard }
+  } else {
+    $options += @('--engine', $script:EngineDir)
   }
   if (-not (Test-Path -LiteralPath $guard -PathType Leaf)) {
     throw 'Get-StationRoot: thieu station_target.py. Dat MARKETING_STUDIO_HOME toi repo marketing.'
   }
-  $checked = & $py -I -B $guard $root | Select-Object -Last 1
+  $choose = {
+    $ErrorActionPreference = 'Continue'
+    & $py -I -B $guard @args
+  }
+  $checked = & $choose @options --defer-local | Select-Object -Last 1
+  # Mã 4 yêu cầu tra cài đặt cũ khi chiến dịch và biến tiến trình chưa chọn kho.
+  if ($LASTEXITCODE -eq 4) {
+    $local = Get-EnvVar 'MARKETING_STUDIO_DATA'
+    if ($script:RepoRoot) {
+      $lc = Get-StudioLocal
+      if ($lc -and $lc.mode -eq 'embedded') { $options += '--embedded' }
+      if (-not $local -and $lc -and $lc.station_path -and -not (Test-TenNhung $lc.station_path $lc)) {
+        $local = Resolve-Home ([string]$lc.station_path)
+        if (-not [System.IO.Path]::IsPathRooted($local)) { $local = Join-Path $script:RepoRoot $local }
+      }
+      $moi = Join-Path $script:RepoRoot 'workspaces'
+      $cu = Join-Path $script:RepoRoot 'workspace'
+      if (Test-Path -LiteralPath $moi -PathType Container) { $options += @('--fallback', $moi) }
+      elseif (Test-Path -LiteralPath (Join-Path $cu 'CHANNELS.md') -PathType Leaf) {
+        $options += @('--fallback', $cu)
+      }
+    }
+    if ($local) { $options += @('--local', $local) }
+    $checked = & $choose @options | Select-Object -Last 1
+  }
   if ($LASTEXITCODE -ne 0 -or -not $checked) { throw 'Get-StationRoot: kho kenh khong qua kiem tra dich.' }
   return $checked
 }

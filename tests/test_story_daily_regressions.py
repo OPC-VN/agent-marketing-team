@@ -288,8 +288,10 @@ def tp3_title_font():
         shutil.rmtree(eng, ignore_errors=True)
 
 
-def tp4_upload_engine_dir():
-    tmp = tempfile.mkdtemp(prefix="truyen_up_")
+def tp4_upload_engine_dir(tmp_path):
+    # Bộ kiểm trả đích vật lý. Dùng cùng hệ đường với tmp_path, kể cả khi
+    # Windows cấp thư mục tạm qua một tên thay thế.
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="truyen_up_", dir=tmp_path))
     try:
         here = os.path.join(tmp, "tram", "nghe-tien-truyen")
         os.makedirs(here)
@@ -424,5 +426,8 @@ def test_story_regression(ten, monkeypatch, tmp_path):
     else:
         daily_truyen = importlib.reload(daily_truyen)
     FAILED.clear()
-    globals()[ten]()
+    if ten == "tp4_upload_engine_dir":
+        tp4_upload_engine_dir(tmp_path)
+    else:
+        globals()[ten]()
     assert not FAILED, FAILED

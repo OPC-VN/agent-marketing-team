@@ -150,13 +150,23 @@ def _kho_kenh(path) -> Path:
     return kiem_dich(Path(path).expanduser().absolute())
 
 
-def channels_override() -> tuple[Path, str] | None:
+def kiem_tep_ghi(path: Path, *, within: Path, allow_existing=False) -> Path:
+    """Kiểm đích ghi và chỉ cho phép giữ/cập nhật tệp thật đã có khi bên gọi yêu cầu."""
+    target = kiem_dich(path, source=path.name, within=within)
+    if os.path.lexists(path) and not (allow_existing and target == path
+                                     and not path.is_symlink() and path.is_file()):
+        raise StudioPathsError(f"đã có đích {path.name} ở {path.parent} — dừng, không ghi đè")
+    return target
+
+
+def channels_override(env=None) -> tuple[Path, str] | None:
     """Hai biến cấp kho dùng cùng thứ tự với slot, kể cả khi cài riêng."""
+    values = os.environ if env is None else env
     for source in (SLOT_ENV, LEGACY_ENV):
-        value = (os.environ.get(source) or "").strip()
+        value = (values.get(source) or "").strip()
         if value:
             target = kiem_dich(value, source=source)
-            mapped = goc_opcos(include_overrides=True)
+            mapped = goc_opcos(include_overrides=True) if env is None else None
             return (Path(mapped[1]) if mapped else target), source
     return None
 
@@ -261,8 +271,8 @@ def duong_nguoi_go(s) -> str:
     return s
 
 
-def opcos_root(env=None, home=None) -> Path | None:
-    """Tìm gốc OpcOS từ biến cấu hình hoặc cây hệ thống mặc định."""
+def opcos_root(env=None, home=None, *, allow_home=True) -> Path | None:
+    """Tìm gốc OpcOS. Chỉ dò cây hệ thống mặc định khi bên gọi cho phép."""
     env = os.environ if env is None else env
     root = (env.get("OPCOS_ROOT") or "").strip()
     if root:
@@ -270,6 +280,8 @@ def opcos_root(env=None, home=None) -> Path | None:
     workspaces = (env.get("OPCOS_WORKSPACES") or "").strip()
     if workspaces:
         return Path(workspaces).expanduser().absolute().parent
+    if not allow_home:
+        return None
     default = (Path(home) if home is not None else Path.home()) / "OpcOS"
     return default if (default / "system").is_dir() else None
 
@@ -277,7 +289,7 @@ def opcos_root(env=None, home=None) -> Path | None:
 def goc_opcos(*, include_overrides: bool = False) -> tuple[str, str] | None:
     """Trả OPCOS_WORKSPACES (có thể rỗng) và slot kho kênh khi có cấu hình trạm v2."""
     bien = (os.environ.get("OPCOS_WORKSPACES") or "").strip()
-    goc = opcos_root()
+    goc = opcos_root(allow_home=False)
     station_env = (os.environ.get(STATION_ENV) or "").strip()
     if not (goc or bien or station_env):
         return None
@@ -676,7 +688,7 @@ def channels(station=None) -> list[dict]:
     Không có CHANNELS.md -> trả [] (STATION rỗng là trạng thái hợp lệ, không phải lỗi).
     """
     src = root(station)
-    so = src / SO_KENH
+    so = kiem_dich(src / SO_KENH, source="sổ kênh", within=src)
     if not so.is_file():
         return []
     fm, _ = md_io.read_fm(so)

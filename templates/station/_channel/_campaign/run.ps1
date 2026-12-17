@@ -106,40 +106,23 @@ $cam = $PSScriptRoot
 # ── Trạm · engine · repo: phân giải, KHÔNG trỏ cứng đường của máy nào ────────
 # Cùng một file chạy ở Windows (PS 5.1) và macOS (pwsh 7), nên không có ổ đĩa, không có
 # thư mục người dùng nào được viết sẵn ở đây.
-#   Kho kênh: đi LÊN tới CHANNELS.md -> MARKETING_STUDIO_DATA -> slot channels_root (OpcOS).
+#   Kho kênh: dùng cùng bộ chọn và kiểm đích với brand-paths.ps1.
 #   Engine  : runtime dùng chung -> <kho kênh>/engine, sau các runner của chiến dịch và repo.
 #   Repo   : biến MARKETING_STUDIO_HOME -> đi LÊN từ thư mục chiến dịch tới thư mục có
 #            scripts/pipeline/campaign_cfg.py (embedded: repo = CHA của trạm workspaces/)
 #            -> không có thì DỪNG. Không đoán thư mục chứa repo (`Code`, `Repo`…): tên đó
 #            là lựa chọn của từng máy, không phải hằng số của chương trình.
-$station = $null
-$d = $cam
-while ($d) {
-  if (Test-Path -LiteralPath (Join-Path $d 'CHANNELS.md')) { $station = $d; break }
-  $cha = Split-Path $d -Parent
-  if ($cha -eq $d) { break }
-  $d = $cha
-}
 $opcos = ([string]$env:OPCOS_ROOT).Trim()
 if (-not $opcos -and $env:OPCOS_WORKSPACES) {
   $wsRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:OPCOS_WORKSPACES.Trim())
   $opcos = Split-Path -LiteralPath $wsRoot
 }
+$stationContract = $opcos -or $env:WS_AGENT_MARKETING_TEAM -or $env:WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT
 if (-not $opcos) {
   $homeOpcos = Join-Path $HOME 'OpcOS'
   if (Test-Path -LiteralPath (Join-Path $homeOpcos 'system') -PathType Container) {
     $opcos = $homeOpcos
   }
-}
-$stationContract = $opcos -or $env:WS_AGENT_MARKETING_TEAM -or $env:WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT
-if ($env:WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT -or
-    ($stationContract -and $env:MARKETING_STUDIO_DATA)) {
-  $station = $null
-} elseif (-not $station -and $env:MARKETING_STUDIO_DATA) {
-  $station = $env:MARKETING_STUDIO_DATA
-}
-if (-not $station -and -not $stationContract) {
-  throw 'khong xac dinh duoc tram: khong thay CHANNELS.md phia tren va MARKETING_STUDIO_DATA chua dat'
 }
 $cfgRel = Join-Path 'scripts' (Join-Path 'pipeline' 'campaign_cfg.py')
 $repo = $null
@@ -182,15 +165,14 @@ $python = Find-Python -Repo $repo -RuntimeRoot $runtime
 if (-not $python) { exit 2 }
 
 $env:PYTHONIOENCODING = 'utf-8'
-if (-not $station) {
-  $pathsPy = Join-Path (Join-Path (Join-Path $repo 'scripts') 'lib') 'studio_paths.py'
-  $station = & $python -B $pathsPy | Select-Object -Last 1
-  if ($LASTEXITCODE -ne 0 -or -not $station) {
-    throw 'run.ps1: khong phan giai duoc channels_root. Kiem tra OPCOS_ROOT hoac MARKETING_STUDIO_DATA.'
-  }
-}
+$logs = Join-Path $cam 'logs'
+# Bản chụp sinh LẠI mỗi lượt -> sửa campaign.md xong chạy lại là ăn ngay, không cache.
+$snap = Join-Path $logs ('config-' + (Get-Date -Format 'yyyy-MM-dd') + '.json')
 $guardPy = Join-Path (Join-Path (Join-Path $repo 'scripts') 'lib') 'station_target.py'
-$station = & $python -I -B $guardPy $station | Select-Object -Last 1
+$station = & {
+  $ErrorActionPreference = 'Continue'
+  & $python -I -B $guardPy --campaign $cam --snapshot $snap
+} | Select-Object -Last 1
 if ($LASTEXITCODE -ne 0 -or -not $station) {
   throw 'run.ps1: kho kenh khong qua kiem tra dich.'
 }
@@ -198,12 +180,8 @@ $engine = Join-Path $station 'engine'
 Write-Host ('run.ps1: station=' + $station + ' engine=' + $engine + ' repo=' + $repo)
 Write-Host ('run.ps1: ' + $cheDo + ' runtime=' + $(if ($runtime) { $runtime } else { $repoRuntime }))
 
-$logs = Join-Path $cam 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
-# Bản chụp sinh LẠI mỗi lượt -> sửa campaign.md xong chạy lại là ăn ngay, không cache.
-# Đây là NHẬT KÝ, không phải nguồn: đừng sửa tay, lượt sau ghi đè.
-$snap = Join-Path $logs ('config-' + (Get-Date -Format 'yyyy-MM-dd') + '.json')
 & $python $cfgpy --campaign $cam --out $snap
 if ($LASTEXITCODE -ne 0) {
   Write-Host 'run.ps1: campaign_cfg.py that bai -> DUNG. Khong chay tiep voi cau hinh thieu.'
@@ -249,7 +227,7 @@ function ConvertTo-ThamSo {
   $h = @{}
   for ($i = 0; $i -lt $Tokens.Count; $i++) {
     $t = [string]$Tokens[$i]
-    if ($t -notmatch '^-{1,2}[A-Za-z]') {
+    if ($t -notmatch '^-{1,2}[A-Za-z][A-Za-z0-9_-]*\z') {
       throw ("doi so runner khong doc duoc (tu " + $Nguon + ") tai vi tri " + ($i + 1) +
              ": khong phai ten tham so dang -Ten.")
     }

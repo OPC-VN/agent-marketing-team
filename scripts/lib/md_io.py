@@ -42,12 +42,16 @@ def read_fm(path) -> tuple[dict, str]:
     return fm, raw[m.end():]
 
 
-def write_fm(path, fm: dict, body: str) -> None:
-    """Ghi lại file. Nguyên tử: ghi .tmp rồi đổi tên."""
+def write_fm(path, fm: dict, body: str, *, create=False) -> None:
+    """Ghi nguyên tử, hoặc tạo tệp mới với chế độ từ chối đích đã có."""
     txt = ("---\n"
            + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, width=100)
            + "---\n" + body)
-    write_atomic(path, txt)
+    if create:
+        with Path(path).open("x", encoding="utf-8", newline="\n") as file:
+            file.write(txt)
+    else:
+        write_atomic(path, txt)
 
 
 # Trên Windows, đổi tên đè lên một file VỪA ghi xong có lúc bị từ chối (WinError 5) vì

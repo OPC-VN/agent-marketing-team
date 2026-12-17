@@ -614,20 +614,20 @@ def do_init(station=None, mode=None, yes=False, existing=False, dry_run=False, a
         raise SC.StationMissing(
             f"--existing nhưng không có thư mục trạm: {st}. Bỏ --existing để dựng mới. "
             + SC.GOI_Y_DU_LIEU_CU)
-    if dry_run:
-        return kq
+    _kiem_cho_dung(st, existing)
     if repo:
         repo = SP.kiem_dich(repo, source="repo ghi cấu hình trạm")
         SP.kiem_dich(repo / SP.LOCAL_CONFIG, source="cấu hình trạm", within=repo)
         if mode == "embedded" and not then:
             SP.kiem_dich(repo / ".env", source="cấu hình embedded", within=repo)
-    _kiem_cho_dung(st, existing)
+    t = None if existing else cay_mau(repo)
+    if t:
+        for path in t.rglob("*"):
+            SP.kiem_dich(st / path.relative_to(t), source="cây mẫu của trạm", within=st)
+    if dry_run:
+        return kq
     da_tao = kq["created"]
     if not existing:
-        t = cay_mau(repo)
-        if t:
-            for path in t.rglob("*"):
-                SP.kiem_dich(st / path.relative_to(t), source="cây mẫu của trạm", within=st)
         _mkdir_don_neu_hong(st)
         if t:
             _chep_cay(t, st, da_tao)
