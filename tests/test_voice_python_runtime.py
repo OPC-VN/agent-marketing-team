@@ -135,6 +135,7 @@ def _py_ps(may, thu_muc_ps: Path, kich_ban: str = "Find-OmniVoicePython"):
     thu_muc_ps.mkdir(parents=True, exist_ok=True)
     ban = thu_muc_ps / "brand-paths.ps1"
     ban.write_bytes(goc.replace(dong, "$null").encode("utf-8"))
+    shutil.copyfile(ROOT / "scripts/lib/station_target.py", thu_muc_ps / "station_target.py")
     lai = thu_muc_ps / "lai.ps1"
     lai.write_text(f"$ErrorActionPreference = 'Stop'\n. '{ban}'\n{kich_ban}\n", encoding="utf-8-sig")
     nd = thu_muc_ps / "tram-noi-dung"                          # dot-source cần một trạm nội dung hợp lệ

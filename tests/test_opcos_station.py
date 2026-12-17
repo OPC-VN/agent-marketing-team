@@ -10,13 +10,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-OPCOS_STATION = Path("03_MARKETING/02_CREATIVE_PRODUCTION/agent-marketing-team")
-MANIFEST = {
-    "version": 1,
-    "repo_key": "agent-marketing-team",
-    "station_env": "WS_AGENT_MARKETING_TEAM",
-    "area_id": "marketing",
-}
+OPCOS_STATION = Path("03_MARKETING")
+CHANNELS = Path("04_SOCIAL_CONTENT/channels")
+OPCOS_CHANNELS = OPCOS_STATION / CHANNELS
+MANIFEST = json.loads((ROOT / "workspace.station.json").read_text(encoding="utf-8"))
 RESOLVER = Path("system/operations/lib/ws_resolve.py")
 
 
@@ -30,28 +27,37 @@ def tao_resolver_gia(root, target=OPCOS_STATION):
         from pathlib import Path
 
         args = sys.argv[1:]
-        assert args[:3] == ["station", "agent-marketing-team", "--manifest"] and len(args) == 4
+        assert args[1] == "agent-marketing-team" and args[-2] == "--manifest"
         root = Path(__file__).resolve().parents[3]
         mapping = json.loads((root / "station-map.json").read_text(encoding="utf-8"))
         expected = {
-            "version": 1,
+            "version": 2,
             "repo_key": args[1],
             "station_env": "WS_AGENT_MARKETING_TEAM",
             "area_id": mapping["area_id"],
         }
         try:
-            manifest = json.loads(Path(args[3]).read_text(encoding="utf-8"))
-            if type(manifest["version"]) is not int or manifest != expected:
+            manifest = json.loads(Path(args[-1]).read_text(encoding="utf-8"))
+            if any(manifest.get(key) != value for key, value in expected.items()):
                 raise ValueError("invalid declaration")
         except (OSError, ValueError, KeyError, TypeError):
             print("WS_BAD_MANIFEST: khai báo trạm sai hoặc thiếu", file=sys.stderr)
             sys.exit(2)
         workspace = os.environ.get("OPCOS_WORKSPACES", "").strip()
         workspace = Path(workspace).expanduser() if workspace else root / "workspaces"
-        print(os.path.abspath(workspace / mapping["target"]))
+        base = workspace / mapping["target"]
+        if args[0] == "slot":
+            assert args[2:4] == ["channels_root", "--path-only"]
+            slot = manifest["slots"]["channels_root"]
+            override = (os.environ.get("WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT")
+                        or os.environ.get(slot["legacy_env"]))
+            base = Path(override) if override else base / slot["path"]
+        else:
+            assert args[0] == "station" and len(args) == 4
+        print(os.path.abspath(base))
         """), encoding="utf-8")
     (root / "station-map.json").write_text(
-        json.dumps({"area_id": "marketing", "target": target.as_posix()}), encoding="utf-8")
+        json.dumps({"area_id": "marketing_workspace", "target": target.as_posix()}), encoding="utf-8")
     return resolver
 
 
@@ -69,6 +75,9 @@ def checkout(tmp_path, monkeypatch):
     (repo / "scripts" / "pipeline").mkdir()
     shutil.copyfile(ROOT / "scripts" / "pipeline" / "init_station.py",
                     repo / "scripts" / "pipeline" / "init_station.py")
+    resolver = ROOT / "scripts" / "station_resolve.py"
+    if resolver.is_file():
+        shutil.copyfile(resolver, repo / "scripts" / resolver.name)
     shutil.copyfile(ROOT / "install.ps1", repo / "install.ps1")
     shutil.copytree(ROOT / "templates" / "workspace", repo / "templates" / "workspace")
     (repo / "workspace.station.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
@@ -78,7 +87,8 @@ def checkout(tmp_path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("MARKETING_STUDIO_HOME", str(repo))
     for name in ("OPCOS_ROOT", "OPCOS_WORKSPACES", "MARKETING_STUDIO_DATA", "VOICE_STATION",
-                 "OMNIVOICE_DIR", "VIDEO_ROOT", "VIDEO_STATION"):
+                 "OMNIVOICE_DIR", "VIDEO_ROOT", "VIDEO_STATION", "WS_AGENT_MARKETING_TEAM",
+                 "WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT"):
         monkeypatch.delenv(name, raising=False)
     return repo
 
@@ -97,7 +107,7 @@ def chup_cay(root):
 
 @pytest.mark.parametrize("field, value", [
     (None, None),
-    ("version", "1"),
+    ("version", "2"),
     ("repo_key", "agent-video-studio"),
     ("station_env", "WS_AGENT_VIDEO_STUDIO"),
     ("area_id", "video"),
@@ -113,7 +123,7 @@ def test_manifest_sai_khong_ghi_gi(checkout, tmp_path, monkeypatch, field, value
     result = chay_init(checkout)
     assert chup_cay(tmp_path) == before
     assert result.returncode == 2
-    assert "WS_BAD_MANIFEST: khai báo trạm sai hoặc thiếu" in result.stderr.splitlines()
+    assert any(line.startswith("WS_BAD_MANIFEST:") for line in result.stderr.splitlines())
 
 
 def test_init_theo_dich_trong_ban_do(checkout, tmp_path, monkeypatch):
@@ -123,25 +133,65 @@ def test_init_theo_dich_trong_ban_do(checkout, tmp_path, monkeypatch):
         tao_resolver_gia(tmp_path / "opcos", target)
         result = chay_init(checkout, "--dry-run")
         assert result.returncode == 0, result.stderr
-        assert Path(json.loads(result.stdout)["station"]) == workspace / target
+        assert Path(json.loads(result.stdout)["station"]) == workspace / target / CHANNELS
+        assert not (workspace / target).exists()
 
 
 def test_chi_co_workspaces_thi_tim_resolver_o_cha(checkout, tmp_path, monkeypatch):
     root = tmp_path / "opcos"
     tao_resolver_gia(root)
+    (root / "workspaces" / OPCOS_STATION / CHANNELS).mkdir(parents=True)
     monkeypatch.setenv("OPCOS_WORKSPACES", str(root / "workspaces"))
     result = chay_init(checkout, "--dry-run")
     assert result.returncode == 0, result.stderr
-    assert Path(json.loads(result.stdout)["station"]) == root / "workspaces" / OPCOS_STATION
+    assert Path(json.loads(result.stdout)["station"]) == root / "workspaces" / OPCOS_STATION / CHANNELS
 
 
 def test_chi_co_root_van_chon_tram_opcos(checkout, tmp_path, monkeypatch):
     root = tmp_path / "opcos"
     tao_resolver_gia(root)
+    (root / "workspaces" / OPCOS_STATION / CHANNELS).mkdir(parents=True)
     monkeypatch.setenv("OPCOS_ROOT", str(root))
     result = chay_init(checkout, "--dry-run")
     assert result.returncode == 0, result.stderr
-    assert Path(json.loads(result.stdout)["station"]) == root / "workspaces" / OPCOS_STATION
+    assert Path(json.loads(result.stdout)["station"]) == root / "workspaces" / OPCOS_STATION / CHANNELS
+
+
+def test_department_and_channels_root(checkout, tmp_path, monkeypatch):
+    workspace = tmp_path / "workspaces"
+    dat_opcos_gia(monkeypatch, tmp_path, workspace)
+    room = workspace / OPCOS_STATION
+    channels = room / CHANNELS
+    legacy = tmp_path / "legacy channels"
+    for folder in (channels, legacy):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "CHANNELS.md").touch()
+
+    assert MANIFEST["station_kind"] == "department"
+    assert "MARKETING_STUDIO_DATA" not in MANIFEST.get("legacy_envs", [])
+
+    def invoke(script, *args):
+        result = subprocess.run(
+            [sys.executable, "-B", str(checkout / "scripts" / script), *args],
+            cwd=checkout, capture_output=True, encoding="utf-8", timeout=30,
+        )
+        assert result.returncode == 0, result.stderr
+        return Path(result.stdout.strip())
+
+    for selected in (channels, legacy):
+        if selected == legacy:
+            monkeypatch.setenv("MARKETING_STUDIO_DATA", str(legacy))
+        assert invoke("station_resolve.py", "root") == room
+        assert invoke("station_resolve.py", "slot", "channels_root") == selected
+        assert invoke("lib/studio_paths.py") == selected
+
+
+def test_kho_kenh_khong_nam_trong_cache_plugin(checkout, tmp_path, monkeypatch):
+    cache = tmp_path / ".codex" / "plugins" / "cache" / "agent-marketing-team"
+    monkeypatch.setenv("MARKETING_STUDIO_DATA", str(cache))
+    result = chay_init(checkout, "--dry-run")
+    assert result.returncode == 2
+    assert "WS_STATION_UNSET" in result.stderr
 
 
 def test_root_da_khai_nhung_thieu_resolver_thi_dung(checkout, tmp_path, monkeypatch):
@@ -157,16 +207,21 @@ def test_root_da_khai_nhung_thieu_resolver_thi_dung(checkout, tmp_path, monkeypa
 
 def test_uu_tien_station_bien_rieng_roi_cau_hinh(checkout, tmp_path, monkeypatch):
     dat_opcos_gia(monkeypatch, tmp_path, tmp_path / "workspaces")
-    (checkout / "workspace.station.json").unlink()
+    manifest = checkout / "workspace.station.json"
+    manifest.unlink()
     cli, env, config = (tmp_path / name for name in ("cli", "env", "config"))
     (checkout / "studio.local.json").write_text(
         json.dumps({"mode": "separate", "station_path": str(config)}), encoding="utf-8")
     monkeypatch.setenv("MARKETING_STUDIO_DATA", str(env))
-    scenarios = [(cli, ("--station", str(cli))), (env, ())]
-    for target, args in scenarios:
-        result = chay_init(checkout, "--dry-run", *args)
-        assert result.returncode == 0, result.stderr
-        assert Path(json.loads(result.stdout)["station"]) == target
+    result = chay_init(checkout, "--dry-run", "--station", str(cli))
+    assert result.returncode == 0, result.stderr
+    assert Path(json.loads(result.stdout)["station"]) == cli
+    assert "WS_BAD_MANIFEST" in chay_init(checkout, "--dry-run").stderr
+    manifest.write_text(json.dumps(MANIFEST), encoding="utf-8")
+    result = chay_init(checkout, "--dry-run")
+    assert result.returncode == 0, result.stderr
+    assert Path(json.loads(result.stdout)["station"]) == env
+    manifest.unlink()
     monkeypatch.delenv("MARKETING_STUDIO_DATA")
     result = chay_init(checkout, "--dry-run")
     assert result.returncode == 0, result.stderr

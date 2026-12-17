@@ -25,6 +25,8 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import venv
 from pathlib import Path
 
 import pytest
@@ -238,6 +240,78 @@ def test_moi_ps1_giu_BOM():
 TRINH_PS = {ten: duong for ten, duong in
             ((t, shutil.which(t)) for t in ("powershell", "pwsh")) if duong}
 PS = TRINH_PS.get("powershell") or TRINH_PS.get("pwsh")
+
+
+@pytest.mark.parametrize("ten", sorted(TRINH_PS) or [None])
+@pytest.mark.parametrize("mode", ["opcos", "opcos-home", "opcos-override", "standalone", "legacy-engine",
+                                  "cached-channels"])
+def test_campaign_run_runtime(ten, mode, sandbox_home, tmp_path, monkeypatch):
+    if ten is None:
+        pytest.skip("khong co PowerShell tren may nay")
+    repo = tmp_path / "repo marketing"
+    if mode == "cached-channels":
+        repo = tmp_path / ".codex" / "plugins" / "cache" / "repo marketing"
+    channels = repo / "workspaces"
+    cam = channels / "campaign"
+    cam.mkdir(parents=True)
+    (channels / "CHANNELS.md").touch()
+    source = ROOT / "templates/station/_channel/_campaign/run.ps1"
+    run = cam / "run.ps1"
+    shutil.copyfile(source, run)
+    config = repo / "scripts/pipeline/campaign_cfg.py"
+    config.parent.mkdir(parents=True)
+    guard = repo / "scripts/lib/station_target.py"
+    guard.parent.mkdir()
+    shutil.copyfile(ROOT / "scripts/lib/station_target.py", guard)
+    config.write_text(
+        "import pathlib, sys\n"
+        "pathlib.Path(sys.argv[-1]).write_text('{\"runner\": \"stub.ps1\"}', encoding='utf-8')\n"
+        "print('config-python=' + sys.executable)\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("MARKETING_STUDIO_PY", raising=False)
+    monkeypatch.delenv("OPCOS_RUNTIME", raising=False)
+    opcos = sandbox_home / "OpcOS"
+    if mode.startswith("opcos"):
+        (opcos / "system").mkdir(parents=True)
+        if mode != "opcos-home":
+            monkeypatch.setenv("OPCOS_ROOT", str(opcos))
+        if mode == "opcos-override":
+            monkeypatch.setenv("MARKETING_STUDIO_PY", sys.executable)
+        runtime_venv = opcos / "runtime/venvs/agent-marketing-team"
+        venv.EnvBuilder(with_pip=False, symlinks=False).create(runtime_venv)
+        runtime_python = runtime_venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        shared = opcos / "runtime/engines/agent-marketing-team"
+    else:
+        monkeypatch.setenv("MARKETING_STUDIO_PY", sys.executable)
+        shared = repo / "runtime/engines"
+
+    candidates = [(channels / "engine", "legacy-engine")]
+    if mode != "legacy-engine":
+        candidates.append((shared, "shared-engine"))
+    for engine, marker in candidates:
+        engine.mkdir(parents=True)
+        (engine / "stub.ps1").write_text(
+            f"param([string]$Config)\nWrite-Output '{marker}'\nexit 0\n", encoding="utf-8",
+        )
+
+    result = subprocess.run(
+        [TRINH_PS[ten], "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(run)],
+        cwd=cam, capture_output=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    if mode == "cached-channels":
+        assert result.returncode != 0
+        assert "WS_STATION_UNSET" in result.stdout + result.stderr
+        assert "shared-engine" not in result.stdout.splitlines()
+        return
+    assert result.returncode == 0, result.stdout + result.stderr
+    out = result.stdout.splitlines()
+    assert ("legacy-engine" if mode == "legacy-engine" else "shared-engine") in out
+    if mode.startswith("opcos"):
+        expected_python = sys.executable if mode == "opcos-override" else runtime_python
+        assert f"config-python={expected_python}" in out
+    else:
+        assert any("Standalone" in line for line in out)
 
 
 def test_Windows_phai_co_PowerShell_5_1_de_kiem():

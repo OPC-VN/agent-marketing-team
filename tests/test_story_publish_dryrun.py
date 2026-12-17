@@ -20,9 +20,9 @@ sys.path.insert(0, str(ROOT / "scripts" / "runners" / "story"))
 
 @pytest.fixture
 def TPUB(tmp_path, monkeypatch):
-    """`truyen_publish` phân giải trạm giọng NGAY lúc import (`truyen_paths.engine_dir()`) và
-    thoát khi máy không có trạm (CI). Cấp một trạm giả rồi mới import — không đụng trạm thật."""
+    """Dùng đường dẫn giả cho các giá trị được lấy khi nạp mô-đun."""
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "omnivoice"))
+    monkeypatch.setenv("YT_TOKEN_PATH__NGHE_TIEN_TRUYEN", str(tmp_path / "unused"))
     sys.modules.pop("truyen_publish", None)
     mod = importlib.import_module("truyen_publish")
     yield mod
@@ -68,3 +68,25 @@ def test_build_mac_dinh_van_goi_hook(TPUB, manifest, goi):
     """Lượt đăng thật (`daily_truyen.py` không truyền --dry-run) giữ nguyên hành vi."""
     title, _desc, first, last = TPUB.build(str(manifest))
     assert goi == [2] and "Hook gia" in title and (first, last) == (1, 2)
+
+
+@pytest.mark.parametrize("missing", ["video", "uploader"])
+def test_publish_checks_requirements_before_generating_hook(TPUB, manifest, goi, tmp_path,
+                                                            monkeypatch, missing):
+    video = tmp_path / "tap.mp4"
+    if missing == "uploader":
+        video.touch()
+    uploader_calls = []
+
+    def unavailable(*, require_uploader):
+        assert require_uploader
+        uploader_calls.append(True)
+        raise RuntimeError("thiếu bộ tải lên thử")
+
+    monkeypatch.setattr(TPUB.truyen_paths, "upload_engine_dir", unavailable)
+    failure = SystemExit if missing == "video" else RuntimeError
+    message = "Không thấy video" if missing == "video" else "thiếu bộ tải lên thử"
+    with pytest.raises(failure, match=message):
+        TPUB.main(["--manifest", str(manifest), "--video", str(video)])
+    assert goi == []
+    assert bool(uploader_calls) == (missing == "uploader")

@@ -362,11 +362,10 @@ def _kham(st: Path) -> tuple[dict, dict]:
 
 
 def import_station(archive, station) -> dict:
+    st = SP.kiem_dich(Path(station).expanduser().absolute())
     goi = Path(archive).expanduser().resolve()
     if not goi.is_file():
         raise SC.StationMissing(f"không thấy gói {goi}")
-    st = Path(station).expanduser().resolve()
-
     with zipfile.ZipFile(goi) as z:
         mf = _doc_manifest(z, goi)
         muc = mf.get("files") or []
@@ -377,6 +376,9 @@ def import_station(archive, station) -> dict:
             raise SC.ContractError(
                 f"TỪ CHỐI — gói có đường đi ra ngoài thư mục đích: {xau[:5]}. "
                 "Gói này không phải do `station export` tạo, hoặc đã bị sửa.")
+        destinations = [m["path"] for m in muc] + thu_muc
+        for rel in destinations:
+            SP.kiem_dich(st / rel, source="mục nhập vào trạm", within=st)
         stw = _dai(st)
         cham = [m["path"] for m in muc if (stw / m["path"]).exists()]
         if cham:
@@ -384,7 +386,7 @@ def import_station(archive, station) -> dict:
                 f"TỪ CHỐI — {len(cham)} file đã có ở {st}, ví dụ: {cham[:5]}. "
                 "`import` KHÔNG ĐÈ: bản ở đích có thể mới hơn bản trong gói. Dọn thư mục "
                 "đích (hoặc trỏ --station vào chỗ trống) rồi chạy lại. CHƯA ghi gì.")
-        ket = _to_tien_la_file(stw, [m["path"] for m in muc] + thu_muc)
+        ket = _to_tien_la_file(stw, destinations)
         if ket:
             raise SC.ContractError(
                 f"TỪ CHỐI — ở {st} đang có FILE trùng tên THƯ MỤC của gói: {ket[:5]}. "
@@ -401,8 +403,11 @@ def import_station(archive, station) -> dict:
                     f"{dai[0][1]}). PowerShell 5.1 không mở được đường dài hơn thế, nên "
                     "pipeline sẽ hỏng ngầm. Trỏ --station vào thư mục nông hơn "
                     "(ví dụ ngay trong thư mục nhà). CHƯA ghi gì.")
+        stage = st.parent / f".imp{os.getpid()}"
+        if SP.kiem_dich(stage, source="cây dựng tạm của gói", within=st.parent) != stage:
+            raise SC.ContractError("Thư mục dựng tạm của gói là liên kết; chưa ghi gì.")
         _dai(st.parent).mkdir(parents=True, exist_ok=True)
-        tam = _dai(st.parent / f".imp{os.getpid()}")
+        tam = _dai(stage)
         if tam.exists():
             shutil.rmtree(tam)
         doi = []
@@ -575,7 +580,7 @@ def main(argv=None) -> int:
 
     def chay(a):
         if a.cmd == "export":
-            kq = export_station(a.station or SP.root(), a.out, with_git=a.with_git,
+            kq = export_station(SP.root(a.station), a.out, with_git=a.with_git,
                                 logs_state=a.include_logs_state, dry_run=a.dry_run,
                                 for_machine=a.for_machine)
             _in_export(kq)

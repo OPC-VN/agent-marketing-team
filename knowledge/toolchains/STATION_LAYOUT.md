@@ -53,6 +53,12 @@ một ca: quá `--timeout` thì nó trả `1` vì không còn mã con nào để
 
 ## 2. Bên trong trạm nội dung
 
+Trên OpcOS, gốc trạm là phòng `workspaces/03_MARKETING/`. Khu vực `marketing_workspace`
+định vị phòng, còn slot `channels_root` định vị `04_SOCIAL_CONTENT/channels/` trong phòng.
+Cây bên dưới mô tả kho kênh. `CHANNELS.md`, `MARKETING_STUDIO_DATA` và đường tương thích
+`workspaces/marketing` dùng ở cấp kho kênh. Khi cài độc lập, kho kênh nhúng ở
+`<repo>/workspaces/`.
+
 ```
 <trạm>/
   AUTHOR.md            người đứng tên, giọng chung          NGƯỜI viết

@@ -208,60 +208,54 @@ function Find-SiblingStation {
   return $null
 }
 
-function Find-UpToChannels {
-  # Đi LÊN từ một thư mục tới thư mục có `CHANNELS.md` (dấu nhận trạm). Không thấy -> $null.
-  param([string]$Start)
-  $d = $Start
-  while ($d) {
-    if (Test-Path -LiteralPath (Join-Path $d 'CHANNELS.md')) { return $d }
-    $cha = Split-Path $d -Parent
-    if ($cha -eq $d) { break }
-    $d = $cha
-  }
-  return $null
-}
-
 function Get-StationRoot {
-  <#
-    Gốc trạm marketing. Thứ tự:
-      1. (bản cũ trong trạm) đi LÊN từ thư mục engine tới `CHANNELS.md`
-      2. đi LÊN từ bản chụp `-Config` (nằm trong `<chiến dịch>/logs/`)
-      3. MARKETING_STUDIO_DATA
-      4. `<repo>/studio.local.json: station_path`
-      5. `<repo>/workspaces` (chế độ embedded) khi là thư mục; chưa có thì nhận
-         `<repo>/workspace` (bố cục cũ còn sót) khi có `CHANNELS.md` — cùng luật với
-         `studio_paths.tram_nhung`
-    Không thấy gì -> NÉM, nêu tên biến. Đoán một thư mục là tạo ra một trạm thứ hai: KHÔNG có
-    nấc "thư mục cũ trong thư mục nhà" (cùng luật `studio_paths.resolve_station`).
-
-    Nấc 1–2 quan trọng nhất: `run.ps1` cũng đi lên từ thư mục chiến dịch, nên runner và
-    `run.ps1` không bao giờ trỏ HAI trạm khác nhau trong cùng một lượt. Bản trong repo bỏ
-    qua nấc 1: đi lên từ `<repo>/scripts/runners` thì có thể vấp một `CHANNELS.md` lạc ở
-    thư mục cha nào đó.
-  #>
-  if (-not $script:RepoRoot) {
-    $t = Find-UpToChannels $script:EngineDir
-    if ($t) { return $t }
-  }
-  if ($script:StationHint) {
-    $t = Find-UpToChannels (Split-Path $script:StationHint -Parent)
-    if ($t) { return $t }
-  }
-  $v = Get-EnvVar 'MARKETING_STUDIO_DATA'
-  if ($v) { return (Resolve-Home $v) }
-  $lc = Get-StudioLocal
-  if ($lc -and $lc.station_path -and -not (Test-TenNhung $lc.station_path $lc)) {
-    $sp = Resolve-Home ([string]$lc.station_path)
-    if (-not [System.IO.Path]::IsPathRooted($sp)) { $sp = Join-Path $script:RepoRoot $sp }
-    return $sp
-  }
+  # C?ng b? ch?n v?i run.ps1. Config tr? v?o chi?n d?ch v? ???c ki?m c?ng kho.
+  $py = Find-Python -Repo $script:RepoRoot -RuntimeRoot (Get-OpcosRuntimeRoot)
+  if (-not $py) { throw 'Get-StationRoot: can Python 3.10+ de kiem kho kenh.' }
+  $guard = Join-Path $script:EngineDir 'station_target.py'
+  $options = @('--json')
+  if ($script:StationHint) { $options += @('--snapshot', $script:StationHint) }
   if ($script:RepoRoot) {
-    $moi = Join-Path $script:RepoRoot 'workspaces'
-    if (Test-Path -LiteralPath $moi -PathType Container) { return $moi }
-    $cu = Join-Path $script:RepoRoot 'workspace'
-    if (Test-Path -LiteralPath (Join-Path $cu 'CHANNELS.md')) { return $cu }
+    $repoGuard = Join-Path (Join-Path (Join-Path $script:RepoRoot 'scripts') 'lib') 'station_target.py'
+    if (Test-Path -LiteralPath $repoGuard -PathType Leaf) { $guard = $repoGuard }
+  } else {
+    $options += @('--engine', $script:EngineDir)
   }
-  throw 'Get-StationRoot: khong xac dinh duoc tram. Dat MARKETING_STUDIO_DATA (hoac cai che do embedded: <repo>/workspaces). Co du lieu cu o noi khac? Dung --station <duong> (hoac dat MARKETING_STUDIO_DATA).'
+  if (-not (Test-Path -LiteralPath $guard -PathType Leaf)) {
+    throw 'Get-StationRoot: thieu station_target.py. Dat MARKETING_STUDIO_HOME toi repo marketing.'
+  }
+  $choose = {
+    $ErrorActionPreference = 'Continue'
+    & $py -I -B $guard @args
+  }
+  $checked = & $choose @options --defer-local | Select-Object -Last 1
+  # Mã 4 yêu cầu tra cài đặt cũ khi chiến dịch và biến tiến trình chưa chọn kho.
+  if ($LASTEXITCODE -eq 4) {
+    $local = Get-EnvVar 'MARKETING_STUDIO_DATA'
+    if ($script:RepoRoot) {
+      $lc = Get-StudioLocal
+      if ($lc -and $lc.mode -eq 'embedded') { $options += '--embedded' }
+      if (-not $local -and $lc -and $lc.station_path -and -not (Test-TenNhung $lc.station_path $lc)) {
+        $local = Resolve-Home ([string]$lc.station_path)
+        if (-not [System.IO.Path]::IsPathRooted($local)) { $local = Join-Path $script:RepoRoot $local }
+      }
+      $moi = Join-Path $script:RepoRoot 'workspaces'
+      $cu = Join-Path $script:RepoRoot 'workspace'
+      if (Test-Path -LiteralPath $moi -PathType Container) { $options += @('--fallback', $moi) }
+      elseif (Test-Path -LiteralPath (Join-Path $cu 'CHANNELS.md') -PathType Leaf) {
+        $options += @('--fallback', $cu)
+      }
+    }
+    if ($local) { $options += @('--local', $local) }
+    $checked = & $choose @options | Select-Object -Last 1
+  }
+  if ($LASTEXITCODE -eq 3) {
+    throw 'Get-StationRoot: chua co kho kenh de chay. Co du lieu cu o noi khac? Dung --station <duong>.'
+  }
+  if ($LASTEXITCODE -ne 0 -or -not $checked) { throw 'Get-StationRoot: kho kenh khong qua kiem tra dich.' }
+  $location = $checked | ConvertFrom-Json -ErrorAction Stop
+  $script:CampaignChannel = $location.channel
+  return $location.store
 }
 
 function Get-VoiceStation {
@@ -332,10 +326,10 @@ function Get-BgmDir {
 function Find-Python {
   # CHÉP NGUYÊN giữa các .ps1 của repo (PS 5.1 không có module chung); cổng
   # tests/test_ps1_portable.py giữ mọi bản giống hệt nhau. Thứ tự dò:
-  #   MARKETING_STUDIO_PY -> <repo>/.venv -> python -> python3 -> py
+  #   MARKETING_STUDIO_PY -> venv runtime (nếu có) -> <repo>/.venv -> python -> python3 -> py
   # Mỗi ứng viên phải CHẠY được và tự khai là Python 3.10+: trên Windows `python3` có
   # thể là stub của Microsoft Store — Get-Command thấy, chạy thì hỏng.
-  param([string]$Repo)
+  param([string]$Repo, [string]$RuntimeRoot)
   $chay = {
     param([string]$exe)
     # Chuyen huong luong loi cua LENH NGOAI duoi `Stop`: PS 5.1 boc tung dong stderr thanh
@@ -358,26 +352,58 @@ function Find-Python {
     } catch { return $false }
   }
   if ($env:MARKETING_STUDIO_PY) {
-    if (& $chay $env:MARKETING_STUDIO_PY) { return $env:MARKETING_STUDIO_PY }
-    Write-Host ('Find-Python: MARKETING_STUDIO_PY=' + $env:MARKETING_STUDIO_PY + ' khong chay duoc Python 3.10+ -> DUNG.')
+    $explicit = $env:MARKETING_STUDIO_PY
+    if (Test-Path -LiteralPath $explicit -PathType Leaf) {
+      $explicit = (Get-Item -LiteralPath $explicit).FullName
+    } else {
+      $command = Get-Command -Name $explicit -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+      $explicit = if ($command) { $command.Path }
+    }
+    if ($explicit -and (& $chay $explicit)) { return $explicit }
+    Write-Host 'Find-Python: MARKETING_STUDIO_PY khong chay duoc Python 3.10+ -> DUNG.'
     return $null
   }
   $ung = @()
+  $anchor = if ($RuntimeRoot) { [System.IO.Path]::GetPathRoot($RuntimeRoot) }
+  $onWindows = [System.IO.Path]::DirectorySeparatorChar -eq [char]92
+  if ($anchor -and (-not $onWindows -or $anchor.Length -gt 2)) {
+    # Runtime do OpcOS quản lý. Chỉ đi qua các thành phần thật bên dưới gốc, kể
+    # cả khi người quản trị chọn một junction làm chính gốc runtime.
+    $parts = @('venvs', 'agent-marketing-team', 'bin', 'python')
+    if ($onWindows) {
+      $parts = @('venvs', 'agent-marketing-team', 'Scripts', ('python.' + 'exe'))
+    }
+    $item = Get-Item -LiteralPath $RuntimeRoot -Force -ErrorAction SilentlyContinue
+    foreach ($part in $parts) {
+      if (-not $item -or -not $item.PSIsContainer) { $item = $null; break }
+      $item = Get-Item -LiteralPath (Join-Path $item.FullName $part) -Force -ErrorAction SilentlyContinue
+      if ($item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        $item = $null
+        break
+      }
+    }
+    if ($item -and -not $item.PSIsContainer -and (& $chay $item.FullName)) { return $item.FullName }
+  }
   if ($Repo) {
     foreach ($con in @('Scripts', 'bin')) {
       $thu = Join-Path (Join-Path $Repo '.venv') $con
-      if (Test-Path $thu) {
-        $ung += @(Get-ChildItem -Path $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
+      if (Test-Path -LiteralPath $thu -PathType Container) {
+        $ung += @(Get-ChildItem -LiteralPath $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
           Where-Object { $_.BaseName -eq 'python' -or $_.BaseName -eq 'python3' } |
           Sort-Object Name | ForEach-Object { $_.FullName })
       }
     }
   }
-  $ung += @('python', 'python3', 'py')
+  foreach ($name in @('python', 'python3', 'py')) {
+    $cmd = Get-Command -Name $name -CommandType Application -ErrorAction SilentlyContinue |
+      Select-Object -First 1
+    if ($cmd) { $ung += $cmd.Path }
+  }
   foreach ($u in $ung) {
     if (& $chay $u) { return $u }
   }
-  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, .venv, python, python3, py) -> DUNG.'
+  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, venv runtime, .venv, python, python3, py) -> DUNG.'
   return $null
 }
 
@@ -401,6 +427,19 @@ function Get-VenvPythonFiles {
   return $ra
 }
 
+function Get-MarketingOpcosRoot {
+  $root = ([string]$env:OPCOS_ROOT).Trim()
+  if ($root) { return (Resolve-Home $root) }
+  if ($env:OPCOS_WORKSPACES) {
+    $wsRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+      (Resolve-Home $env:OPCOS_WORKSPACES.Trim()))
+    return (Split-Path -LiteralPath $wsRoot)
+  }
+  $nha = Join-Path $HOME 'OpcOS'
+  if (Test-Path -LiteralPath (Join-Path $nha 'system') -PathType Container) { return $nha }
+  return $null
+}
+
 function Get-OpcosRuntimeRoot {
   <#
     Gốc runtime R của OpcOS (hợp đồng `runtime-resource-v1`), hoặc $null khi máy không có OpcOS
@@ -414,7 +453,7 @@ function Get-OpcosRuntimeRoot {
   #>
   $rt = ([Environment]::GetEnvironmentVariable('OPCOS_RUNTIME') + '').Trim()
   if ($rt) { return $rt }
-  $goc = ([Environment]::GetEnvironmentVariable('OPCOS_ROOT') + '').Trim()
+  $goc = Get-MarketingOpcosRoot
   if ($goc) { return (Join-Path $goc 'runtime') }
   if ($HOME) {
     $nha = Join-Path $HOME 'OpcOS'
@@ -646,6 +685,13 @@ function Get-BrandDir {
   param([Parameter(Mandatory)][string]$Brand, [string]$Config = '')
 
   $tram = if ($script:Station) { $script:Station } else { Get-StationRoot }
+  if ($script:CampaignChannel) {
+    if (-not (Test-Path -LiteralPath $script:CampaignChannel -PathType Container)) {
+      throw 'Get-BrandDir: khong thay thu muc kenh ngoai da xac minh.'
+    }
+    $script:BrandSrc = 'NEW'
+    return $script:CampaignChannel
+  }
   $map  = @{ 'ai' = 'ai-news'; 'data' = 'data-news'; 'repo' = (Join-Path 'ai-news' 'hot-repo') }
 
   $channel = $map[$Brand]

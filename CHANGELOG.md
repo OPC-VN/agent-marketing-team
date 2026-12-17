@@ -3,7 +3,20 @@
 Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject.toml`
 (`tests/test_version_sync.py` giữ điều này). Phiên bản chưa gắn tag ghi rõ "chưa phát hành".
 
-**Chưa phát hành (sau 3.3.0, chưa đổi version):**
+## 3.4.0 — chưa phát hành
+
+- Áp dụng hợp đồng trạm v2 cho phòng `03_MARKETING`. Slot `channels_root` định vị kho
+  kênh trong `04_SOCIAL_CONTENT/channels/`. `MARKETING_STUDIO_DATA` tiếp tục trỏ tới
+  thư mục có `CHANNELS.md`.
+- Khuôn chạy chiến dịch ưu tiên engine dùng chung trong `runtime/engines/` trước
+  engine trong kho kênh. Khi có OpcOS, khuôn thử Python của marketing trong
+  `runtime/venvs/` trước Python hệ thống. Bản cài độc lập dùng runtime của repo.
+- Dùng chung cách chọn kho cho hai điểm vào chiến dịch, kiểm đích trước khi ghi và
+  dừng runner truyện khi thiếu bộ kiểm. Bản cài độc lập giữ kho đã cấu hình.
+- Runner dùng đường thật của kênh ngoài đã đăng ký và yêu cầu sổ kênh trước khi
+  dùng slot OpcOS mặc định. Lệnh xem trước truyện chạy được khi thiếu bộ tải lên.
+- Runner truyện kiểm sổ kênh của kho OpcOS mặc định và kiểm video, engine tải lên
+  trước khi sinh hook cho lượt đăng.
 
 - **Tái cấu trúc ba trạm (voice-station-restructure TK3, nhánh `feat/voice-restructure`).** (1) Giọng là CẤU HÌNH:
   runner tin đọc `-Profile` → `campaign.md: runtime.voice_profile` → `channel.yml: voice_profile` → mặc định của

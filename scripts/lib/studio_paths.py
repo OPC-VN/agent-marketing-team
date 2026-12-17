@@ -24,7 +24,8 @@ Trạm là một KHÁI NIỆM, không phải một đường dẫn cố định.
 
 Lựa chọn ghi ở `<repo>/studio.local.json` (bị gitignore). Thứ tự phân giải trạm:
 
-    --station → MARKETING_STUDIO_DATA → studio.local.json → <repo>/workspaces/
+    --station → MARKETING_STUDIO_DATA → studio.local.json → slot channels_root của OpcOS
+                → <repo>/workspaces/ (Standalone)
                 (tầng tương thích: nếu CHƯA có, mà `<repo>/workspace/` cũ mang `CHANNELS.md`
                 thì nhận thư mục cũ đó)
 
@@ -64,6 +65,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import md_io  # noqa: E402
 import studio_contract as SC  # noqa: E402
+from station_target import (LEGACY_ENV, SLOT_ENV, STATION_ENV, StationTargetError,
+                            validate_station_target)  # noqa: E402
 
 MOC_KENH = "channel.yml"
 MOC_CHIEN_DICH = "campaign.md"
@@ -76,7 +79,7 @@ WORKSPACE_CU = "workspace"                 # bố cục CŨ (số ít): chỉ c�
 MODES = ("embedded", "separate")
 
 
-class StudioPathsError(Exception):
+class StudioPathsError(SC.ContractError):
     """Cấu hình đường dẫn hỏng: phải SỬA rồi chạy lại, chạy lại nguyên trạng thì vẫn thế."""
 
 
@@ -134,9 +137,42 @@ def _la_ten_nhung(sp: str, lc: dict) -> bool:
     return chuan in (WORKSPACE, WORKSPACE_CU)
 
 
+def kiem_dich(path: str | Path, *, source: str = "kho kênh",
+              within: Path | None = None) -> Path:
+    """Dùng cùng rào đích với CLI được PowerShell gọi."""
+    try:
+        return validate_station_target(path, source=source, within=within)
+    except StationTargetError as error:
+        raise StudioPathsError(str(error)) from error
+
+
+def _kho_kenh(path) -> Path:
+    return kiem_dich(Path(path).expanduser().absolute())
+
+
+def kiem_tep_ghi(path: Path, *, within: Path, allow_existing=False) -> Path:
+    """Kiểm đích ghi và chỉ cho phép giữ/cập nhật tệp thật đã có khi bên gọi yêu cầu."""
+    target = kiem_dich(path, source=path.name, within=within)
+    if os.path.lexists(path) and not (allow_existing and target == path
+                                     and not path.is_symlink() and path.is_file()):
+        raise StudioPathsError(f"đã có đích {path.name} ở {path.parent} — dừng, không ghi đè")
+    return target
+
+
+def channels_override(env=None) -> tuple[Path, str] | None:
+    """Hai biến cấp kho dùng cùng thứ tự với slot, kể cả khi cài riêng."""
+    values = os.environ if env is None else env
+    for source in (SLOT_ENV, LEGACY_ENV):
+        value = (values.get(source) or "").strip()
+        if value:
+            target = kiem_dich(value, source=source)
+            mapped = goc_opcos(include_overrides=True) if env is None else None
+            return (Path(mapped[1]) if mapped else target), source
+    return None
+
+
 def resolve_station(station=None) -> tuple[Path, str]:
-    """-> (gốc trạm, nguồn). Nguồn ∈ `--station` · MARKETING_STUDIO_DATA · studio.local.json
-    · workspace · default. Đọc lại MỖI LẦN gọi (không đóng băng lúc import).
+    """-> (gốc kho kênh, nguồn). Đọc lại cấu hình mỗi lần gọi.
 
     `default` = không ai khai gì: trạm là `<repo>/workspaces/` dù thư mục chưa có
     (hàm này KHÔNG tạo nó — bộ cài tạo, `doctor` báo thiếu). Nguồn `workspace` = bố cục cũ
@@ -144,19 +180,26 @@ def resolve_station(station=None) -> tuple[Path, str]:
     Không xác định được repo mà cũng không có gì khai → `StudioPathsError`, không đoán một
     thư mục trong nhà."""
     if station:
-        return Path(station).expanduser().resolve(), "--station"
-    bien = (os.environ.get("MARKETING_STUDIO_DATA") or "").strip()
-    if bien:
-        return Path(bien).expanduser().resolve(), "MARKETING_STUDIO_DATA"
+        return _kho_kenh(station), "--station"
+    override = channels_override()
+    if override:
+        return override
     repo = repo_root()
     if repo:
         lc = local_config(repo)
         sp = str(lc.get("station_path") or "").strip()
         if sp and not _la_ten_nhung(sp, lc):
             q = Path(sp).expanduser()
-            return (q if q.is_absolute() else (repo / q)).resolve(), LOCAL_CONFIG
+            return _kho_kenh(q if q.is_absolute() else repo / q), LOCAL_CONFIG
+        if lc.get("mode") == "embedded":
+            ws, nguon = tram_nhung(repo)
+            return _kho_kenh(ws), nguon
+    opcos = goc_opcos()
+    if opcos:
+        return Path(opcos[1]), "channels_root"
+    if repo:
         ws, nguon = tram_nhung(repo)
-        return ws.resolve(), nguon
+        return _kho_kenh(ws), nguon
     raise StudioPathsError(
         "không xác định được trạm: không có --station, biến MARKETING_STUDIO_DATA chưa đặt, "
         "và không tìm ra bản clone repo (đặt MARKETING_STUDIO_HOME) để dùng "
@@ -228,43 +271,83 @@ def duong_nguoi_go(s) -> str:
     return s
 
 
-def goc_opcos() -> tuple[str, str] | None:
-    """Trả giá trị OPCOS_WORKSPACES (có thể rỗng) và đường trạm từ bộ phân giải OpcOS."""
+def opcos_root(env=None, home=None, *, allow_home=True) -> Path | None:
+    """Tìm gốc OpcOS. Chỉ dò cây hệ thống mặc định khi bên gọi cho phép."""
+    env = os.environ if env is None else env
+    root = (env.get("OPCOS_ROOT") or "").strip()
+    if root:
+        return Path(root).expanduser().absolute()
+    workspaces = (env.get("OPCOS_WORKSPACES") or "").strip()
+    if workspaces:
+        return Path(workspaces).expanduser().absolute().parent
+    if not allow_home:
+        return None
+    default = (Path(home) if home is not None else Path.home()) / "OpcOS"
+    return default if (default / "system").is_dir() else None
+
+
+def goc_opcos(*, include_overrides: bool = False) -> tuple[str, str] | None:
+    """Trả OPCOS_WORKSPACES (có thể rỗng) và slot kho kênh khi có cấu hình trạm v2."""
     bien = (os.environ.get("OPCOS_WORKSPACES") or "").strip()
-    goc = (os.environ.get("OPCOS_ROOT") or "").strip()
-    if not (goc or bien):
+    goc = opcos_root(allow_home=False)
+    station_env = (os.environ.get(STATION_ENV) or "").strip()
+    if not (goc or bien or station_env):
         return None
 
-    goc = Path(goc).expanduser() if goc else Path(os.path.abspath(os.path.expanduser(bien))).parent
-    resolver = goc / "system" / "operations" / "lib" / "ws_resolve.py"
-    if not resolver.is_file():
-        raise SC.ContractError(f"WS_BAD_CONFIG: không thấy bộ phân giải OpcOS tại {resolver}")
-    manifest = Path(__file__).resolve().parents[2] / "workspace.station.json"
+    resolver = Path(__file__).resolve().parents[1] / "station_resolve.py"
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    # Doctor so đường trong bản đồ với kho đang dùng. Biến cũ đã được ưu tiên
+    # ở resolve_station(), còn goc_opcos() trả đường được cấu hình cho phòng.
+    if not include_overrides:
+        for name in (SLOT_ENV, LEGACY_ENV):
+            env.pop(name, None)
+    if goc:
+        env["OPCOS_ROOT"] = str(goc)
+    if bien:
+        env["OPCOS_WORKSPACES"] = os.path.abspath(os.path.expanduser(bien))
     try:
         result = subprocess.run(
-            [sys.executable, str(resolver), "station", "agent-marketing-team",
-             "--manifest", str(manifest)],
-            capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            [sys.executable, "-B", str(resolver), "slot", "channels_root"],
+            capture_output=True, encoding="utf-8", env=env, timeout=90,
         )
-    except OSError as e:
-        raise SC.ContractError(f"WS_BAD_CONFIG: không chạy được {resolver}: {e}") from e
-    if result.returncode:
-        # Giữ nguyên dòng chẩn đoán của bộ phân giải bên dưới tiêu đề lỗi của CLI.
-        loi = SC.ContractError("\n" + result.stderr.removesuffix("\n"))
-        loi.code = result.returncode
-        raise loi
-    if result.stderr:
-        sys.stderr.write(result.stderr)
+    except (OSError, UnicodeError, subprocess.TimeoutExpired) as e:
+        raise StudioPathsError(f"WS_BAD_CONFIG: không chạy được {resolver} cho channels_root: {e}") from e
     duong = result.stdout.splitlines()
-    if len(duong) != 1 or not Path(duong[0]).is_absolute():
-        raise SC.ContractError(f"WS_BAD_CONFIG: {resolver} không trả về một dòng đường dẫn tuyệt đối")
-    return bien, duong[0]
+    chan_doan = result.stderr.splitlines()
+    if result.returncode:
+        # Khuôn đã kiểm rào đích trước khi báo WS_SLOT_MISSING. Cần đường đích này
+        # để dự thảo init/migrate và để doctor báo trạm đang thiếu, không tạo thư mục.
+        thieu_slot = "WS_SLOT_MISSING: chưa có thư mục "
+        if result.returncode == 3 and not duong and chan_doan and chan_doan[-1].startswith(thieu_slot):
+            duong = [chan_doan.pop().removeprefix(thieu_slot)]
+        else:
+            ma = re.findall(r"(?m)^WS_[A-Z0-9_]+(?=:)", "\n".join(chan_doan))
+            chuan_doan = "\n".join(f"{item}: lỗi hợp đồng bộ phân giải." for item in ma)
+            if not chuan_doan:
+                chuan_doan = f"mã thoát {result.returncode}, thiếu mã chẩn đoán"
+            loi = StudioPathsError(
+                f"Không phân giải được channels_root ({resolver.name}). "
+                f"Kiểm tra OPCOS_ROOT hoặc OPCOS_WORKSPACES.\n{chuan_doan}")
+            loi.code = result.returncode
+            raise loi
+    if chan_doan:
+        print("Bộ phân giải channels_root có cảnh báo.", file=sys.stderr)
+    if len(duong) != 1 or "\x00" in duong[0] or not Path(duong[0]).is_absolute():
+        raise StudioPathsError(f"WS_BAD_CONFIG: {resolver} không trả về một dòng đường dẫn tuyệt đối")
+    return bien, str(kiem_dich(duong[0], source="channels_root"))
 
 
 def tram_opcos() -> Path | None:
     """Trả trạm OpcOS nếu đường đã phân giải mang dấu trạm (`CHANNELS.md`)."""
     d = goc_opcos()
     return Path(d[1]) if d and (Path(d[1]) / SO_KENH).is_file() else None
+
+
+def require_channels_registry(store: Path) -> None:
+    """Kiểm kho mặc định đã sẵn sàng để runner dùng."""
+    registry = kiem_dich(store / SO_KENH, source="sổ kênh", within=store)
+    if not registry.is_file():
+        raise SC.StationMissing(f"WS_SLOT_MISSING: Kho kênh {store} thiếu {SO_KENH}.")
 
 
 # ── runtime/ của OpcOS (hợp đồng `runtime-resource-v1`) ────────────────────────────────
@@ -296,7 +379,7 @@ def _kiem_slug(cai, gia_tri):
 def runtime_root(env=None, home=None, isfile=None) -> Path | None:
     """Gốc runtime R, hoặc None khi máy không có OpcOS (`RT_NO_OPCOS` — KHÔNG phải lỗi, dùng đường cũ).
 
-        $OPCOS_RUNTIME → $OPCOS_ROOT/runtime → (`<home>/OpcOS/paths.json` có ⇒ `<home>/OpcOS/runtime`) → None
+        $OPCOS_RUNTIME → gốc OpcOS/runtime → đường runtime cũ khi có paths.json → None
 
     `env`/`home`/`isfile` chỉ để test thuần. Biến rỗng hoặc toàn khoảng trắng coi như chưa đặt."""
     moi = os.environ if env is None else env
@@ -308,6 +391,9 @@ def runtime_root(env=None, home=None, isfile=None) -> Path | None:
         return Path(lay("OPCOS_RUNTIME"))
     if lay("OPCOS_ROOT"):
         return Path(lay("OPCOS_ROOT")) / "runtime"
+    opcos = opcos_root(moi, home)
+    if opcos:
+        return opcos / "runtime"
     co = (isfile or os.path.isfile)
     nha = Path(home) if home is not None else Path.home()
     return nha / "OpcOS" / "runtime" if co(nha / "OpcOS" / "paths.json") else None
@@ -600,7 +686,7 @@ def _no_duong(p: str, src: Path) -> Path:
     """Mở rộng ~ và ${BIEN}; đường tương đối tính theo thư mục chứa CHANNELS.md."""
     p = os.path.expandvars(str(p)).strip()
     q = Path(p).expanduser()
-    return q if q.is_absolute() else (src / q).resolve()
+    return kiem_dich(q if q.is_absolute() else src / q, source="kênh trong CHANNELS.md")
 
 
 def channels(station=None) -> list[dict]:
@@ -609,7 +695,7 @@ def channels(station=None) -> list[dict]:
     Không có CHANNELS.md -> trả [] (STATION rỗng là trạng thái hợp lệ, không phải lỗi).
     """
     src = root(station)
-    so = src / SO_KENH
+    so = kiem_dich(src / SO_KENH, source="sổ kênh", within=src)
     if not so.is_file():
         return []
     fm, _ = md_io.read_fm(so)
@@ -687,3 +773,17 @@ def post_id(content_id: str, channel: str, post_format: str) -> str:
     if not hau:
         raise KeyError(f"chưa khai hậu tố cho ({channel}, {post_format}) — thêm vào HAU_TO")
     return f"{content_id}-{hau}"
+
+
+if __name__ == "__main__":
+    try:
+        kho_kenh, nguon = resolve_station()
+        if nguon == "channels_root":
+            require_channels_registry(kho_kenh)
+        print(kho_kenh)
+    except SC.StationMissing as error:
+        print(error, SC.GOI_Y_DU_LIEU_CU, file=sys.stderr)
+        sys.exit(error.code)
+    except StudioPathsError as error:
+        print(error, file=sys.stderr)
+        sys.exit(error.code)

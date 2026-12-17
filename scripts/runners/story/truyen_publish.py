@@ -25,13 +25,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # Cache chương theo chiến dịch (`<chiến dịch>/work`) — xem truyen_paths.layout().
 import truyen_paths  # noqa: E402  — phân giải Windows + macOS
-# Nơi chứa youtube_upload.py dùng chung: `scripts/runners` của repo → <trạm>/engine (bản cũ)
-# (chỉ nhận thư mục CÓ youtube_upload.py). Tên biến giữ AINEWS cho code dưới.
-AINEWS = truyen_paths.upload_engine_dir()
-
-# Chỉ là ĐƯỜNG tới token trong kho secret của máy — không mở file ở đây. Không đường lùi
-# viết trong mã: tên tài khoản là dữ liệu của máy, không phải của repo.
-# Biến RIÊNG kênh truyện thắng biến chung (P3-12) — xem truyen_paths.token_truyen.
+# Chỉ phân giải đường dẫn. Biến riêng của kênh truyện thắng biến chung.
 DEFAULT_TOKEN = truyen_paths.token_truyen()
 PLAYLIST = "Phàm Nhân Tu Tiên (P1)"
 
@@ -272,6 +266,15 @@ def set_thumbnail(yu, video_id, video_path, thumb_at, attempts=4):
     return False
 
 
+def _load_uploader(token, engine):
+    """Nạp bộ tải lên từ engine đã xác minh."""
+    os.environ["YT_TOKEN_PATH"] = token
+    sys.path.insert(0, engine)
+    import youtube_upload
+
+    return youtube_upload
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", default="")
@@ -304,13 +307,16 @@ def main(argv=None):
             sys.exit("--set-thumb-only cần --video-id")
         if not os.path.isfile(args.video):
             sys.exit(f"Không thấy video: {args.video}")
-        os.environ["YT_TOKEN_PATH"] = args.token
-        sys.path.insert(0, AINEWS)
-        import youtube_upload as yu
+        engine = truyen_paths.upload_engine_dir(require_uploader=True)
+        yu = _load_uploader(args.token, engine)
         return 0 if set_thumbnail(yu, args.video_id, args.video, args.thumb_at) else 1
 
     if not args.manifest:
         sys.exit("cần --manifest (hoặc --set-thumb-only --video-id để chỉ đặt ảnh).")
+    if not args.dry_run:
+        if not os.path.isfile(args.video):
+            sys.exit(f"Không thấy video: {args.video}")
+        engine = truyen_paths.upload_engine_dir(require_uploader=True)
     title, desc, first, last = build(args.manifest, args.cache_dir or None,
                                      args.playlist, args.title_prefix,
                                      with_hook=not args.dry_run or args.with_hook)
@@ -319,16 +325,12 @@ def main(argv=None):
     if args.dry_run:
         return 0
 
-    if not os.path.isfile(args.video):
-        sys.exit(f"Không thấy video: {args.video}")
     # trỏ youtube_upload sang TOKEN kênh truyện TRƯỚC khi import
-    os.environ["YT_TOKEN_PATH"] = args.token
     os.environ["YT_PLAYLIST_DESC"] = INTRO_LONG  # intro tĩnh (tác phẩm/nhân vật/cấp độ) sống ở PLAYLIST
-    sys.path.insert(0, AINEWS)
-    import youtube_upload as yu
+    yu = _load_uploader(args.token, engine)
 
     if not os.path.isfile(args.token):
-        _up = os.path.join(AINEWS, 'youtube_upload.py')
+        _up = os.path.join(engine, 'youtube_upload.py')
         _cmd = (f"(PowerShell):  $env:YT_TOKEN_PATH='{args.token}'; python '{_up}' --auth"
                 if os.name == "nt" else
                 f"(sh):  YT_TOKEN_PATH='{args.token}' python3 '{_up}' --auth")

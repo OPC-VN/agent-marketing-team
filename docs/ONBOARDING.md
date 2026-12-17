@@ -47,7 +47,7 @@ Hai vỏ đó chỉ dò Python rồi giao việc cho `scripts/pipeline/init_stat
 | **`separate`** | một thư mục ngoài repo do **bạn chọn đường** (không có đường mặc định ở thư mục nhà) | máy đã có trạm, hoặc nhiều repo/nhiều máy dùng chung một trạm |
 
 Chọn `separate` mà chưa chỉ đường: nếu máy có `OPCOS_WORKSPACES`, bộ cài đề xuất
-`<OPCOS_WORKSPACES>/marketing` (hỏi xác nhận, hoặc dùng luôn khi chạy không người); không có
+slot `channels_root` trong `<OPCOS_WORKSPACES>/03_MARKETING/` (hỏi xác nhận, hoặc dùng luôn khi chạy không người); không có
 biến thì **hỏi đường** (Enter rỗng = dừng). Không người trả lời và không có biến thì dừng với mã
 2, đòi `--station <thư mục>`.
 
@@ -59,7 +59,7 @@ có người thì dừng mã 2, đòi `--station`, trừ khi có `OPCOS_WORKSPAC
 **Thư mục trạm cũ ẩn trong thư mục cá nhân không còn được tự nhận**; trỏ vào bằng
 `--station <đường>`. Cài riêng lẻ thì trạm là chính `<repo>/workspaces` (cùng tên `workspaces`
 với khi cài cùng OpcOS, chỉ khác là nằm trong repo). Máy đặt `OPCOS_WORKSPACES` và có người
-ngồi: Enter (hoặc xác nhận) ra `<OPCOS_WORKSPACES>/marketing`; `--yes` và chạy không người (pipe,
+ngồi: Enter (hoặc xác nhận) dùng slot `channels_root`; `--yes` và chạy không người (pipe,
 `--non-interactive`, `< NUL`) cũng ra đó, in một dòng nêu đường — trạm nằm trong repo thì thêm
 `--mode embedded`. Riêng khi `<repo>/workspaces` đã có dữ liệu mà chưa chọn lần nào, `init` giữ
 trạm đó (có người thì hỏi giữ/chuyển). Không có `OPCOS_WORKSPACES` mà `--non-interactive` thiếu cả

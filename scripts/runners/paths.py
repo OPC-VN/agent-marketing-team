@@ -8,8 +8,9 @@
 
 Thứ tự, không ngoại lệ (cùng luật với `brand-paths.ps1` và `scripts/lib/studio_paths.py`):
 
-    MARKETING_STUDIO_DATA
-    → `studio_paths.resolve_station()` của repo (`studio.local.json` → `<repo>/workspaces`),
+    `studio_paths.resolve_station()` của repo (biến slot → MARKETING_STUDIO_DATA
+      → `studio.local.json` → slot `channels_root`
+      của OpcOS → `<repo>/workspaces` khi Standalone),
       chỉ nhận khi nơi đó CÓ `CHANNELS.md`
     → DỪNG bằng `StationMissing`, nêu tên biến. KHÔNG dò thư mục nhà.
 
@@ -48,37 +49,29 @@ def desktop(fallback=None):
     return os.path.join(os.path.expanduser("~"), "Desktop")
 
 
-def _tram_repo():
-    """Trạm theo `studio_paths` của repo — None khi không có repo hoặc nơi đó chưa là trạm."""
-    if not os.path.isfile(os.path.join(_LIB, "studio_paths.py")):
-        return None
-    if _LIB not in sys.path:
-        sys.path.insert(0, _LIB)
-    try:
-        import studio_paths as SP
-        goc, _ = SP.resolve_station()
-    except Exception:  # noqa: BLE001 — cấu hình hỏng thì rơi xuống nấc sau, nấc cuối nêu tên biến
-        return None
-    return str(goc) if (goc / "CHANNELS.md").is_file() else None
-
-
 def station():
-    """Trạm nội dung marketing — chứa các kênh và sổ Auto Task. Xem docstring module."""
-    d = (os.environ.get("MARKETING_STUDIO_DATA") or "").strip()
-    if d:
-        return os.path.abspath(os.path.expanduser(d))
-    t = _tram_repo()
-    if t:
-        return t
+    """Các runner chép riêng cũng cần bộ phân giải của repo trước khi dùng kho."""
+    lib = _LIB
+    if not os.path.isfile(os.path.join(lib, "studio_paths.py")):
+        repo = (os.environ.get("MARKETING_STUDIO_HOME") or "").strip()
+        lib = os.path.join(os.path.expanduser(repo), "scripts", "lib") if repo else ""
+        if not lib or not os.path.isfile(os.path.join(lib, "studio_paths.py")):
+            raise SystemExit("paths.station: cần studio_paths.py để kiểm đường kho kênh. "
+                             "Đặt MARKETING_STUDIO_HOME tới repo marketing.")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import studio_paths as SP
+    import studio_contract as SC
+
+    try:
+        goc, nguon = SP.resolve_station()
+    except SP.StudioPathsError as error:
+        raise SC.StationMissing(str(error)) from error
+    if nguon in (SP.SLOT_ENV, SP.LEGACY_ENV) or (goc / SP.SO_KENH).is_file():
+        return str(goc)
     msg = ("không xác định được trạm: đặt MARKETING_STUDIO_DATA hoặc chạy `scripts/pipeline/init_station.py` "
            "(chế độ embedded: <repo>/workspaces có CHANNELS.md). "
            "Có dữ liệu cũ ở nơi khác? Dùng --station <đường>.")      # = studio_contract.GOI_Y_DU_LIEU_CU
-    if _LIB not in sys.path:
-        sys.path.insert(0, _LIB)
-    try:
-        import studio_contract as SC
-    except ImportError:             # runner chép đi nơi không có lib/: vẫn dừng, nêu tên biến
-        raise SystemExit("paths.station: " + msg)
     raise SC.StationMissing(msg)
 
 

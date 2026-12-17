@@ -46,6 +46,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # `<repo>/scripts/lib` khi file này nằm ở `<repo>/scripts/runners/story/`. Bản cũ trong trạm
@@ -53,17 +54,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _LIB = os.path.join(os.path.dirname(os.path.dirname(HERE)), "lib")
 
 
-def _sp():
-    """`studio_paths` của repo, hoặc None (bản cũ trong trạm / thiếu phụ thuộc)."""
-    if not os.path.isfile(os.path.join(_LIB, "studio_paths.py")):
-        return None
-    if _LIB not in sys.path:
-        sys.path.insert(0, _LIB)
-    try:
-        import studio_paths
-        return studio_paths
-    except Exception:  # noqa: BLE001 — thiếu pyyaml trong venv giọng thì bỏ tầng này, không chết
-        return None
+def _sp(*, required=False):
+    """Nạp thư viện repo. Bộ chọn engine xuất bản bắt buộc có bộ kiểm."""
+    lib = _LIB
+    if required and not os.path.isfile(os.path.join(lib, "studio_paths.py")):
+        repo = os.environ.get("MARKETING_STUDIO_HOME")
+        if repo:
+            lib = os.path.join(repo, "scripts", "lib")
+    if os.path.isfile(os.path.join(lib, "studio_paths.py")):
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        try:
+            import studio_paths
+            return studio_paths
+        except Exception as error:
+            if required:
+                raise RuntimeError("WS_BAD_CONFIG: không nạp được studio_paths.py.") from error
+    if required:
+        raise RuntimeError("WS_BAD_CONFIG: thiếu studio_paths.py. Đặt MARKETING_STUDIO_HOME tới repo.")
+    return None
 
 
 def _expand(p):
@@ -476,13 +485,31 @@ def ff_exe(name, env=None, registry=True, platform=None, is_file=os.path.isfile,
     return which(name) or name
 
 
-def upload_engine_dir(env=None, registry=True, home=None, here=None):
-    cands = [os.path.normpath(os.path.join(here or HERE, ".."))]      # repo: scripts/runners
-    data = getenv("MARKETING_STUDIO_DATA", env, registry)
-    if data:
-        cands.append(os.path.join(_expand(data), "engine"))
-    cands.append(os.path.normpath(os.path.join(here or HERE, "..", "engine")))
-    for c in cands:
-        if os.path.isfile(os.path.join(c, "youtube_upload.py")):
-            return c
-    return cands[0]      # không có ở đâu: trả ứng viên đầu, import sẽ nổ nói rõ thiếu module
+def upload_engine_dir(env=None, registry=True, home=None, here=None, *, require_uploader=False):
+    sp = _sp(required=True)
+    repo_engine = sp.kiem_dich(Path(here or HERE).absolute().parent, source="thư mục runner truyện")
+
+    def has_uploader(engine):
+        script = sp.kiem_dich(engine / "youtube_upload.py", source="bộ tải truyện", within=engine)
+        return script.is_file()
+
+    if has_uploader(repo_engine):
+        return str(repo_engine)
+    override = sp.channels_override(env)
+    legacy = getenv(sp.LEGACY_ENV, env, registry) if not override else None
+    resolved = sp.goc_opcos() if env is None and not (legacy or override) else None
+    if override:
+        store = override[0]
+    elif legacy or resolved:
+        store = sp.kiem_dich(legacy or resolved[1], source="kho kênh truyện")
+        if resolved:
+            sp.require_channels_registry(store)
+    else:
+        store = None
+    for parent in dict.fromkeys(p for p in (store, repo_engine) if p is not None):
+        engine = sp.kiem_dich(parent / "engine", source="engine truyện", within=parent)
+        if has_uploader(engine):
+            return str(engine)
+    if require_uploader:
+        raise RuntimeError("WS_BAD_CONFIG: không tìm thấy youtube_upload.py trong engine đã kiểm.")
+    return str(repo_engine)  # không thấy uploader: giữ đường import để báo thiếu module

@@ -20,10 +20,10 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } c
 function Find-Python {
   # CHÉP NGUYÊN giữa các .ps1 của repo (PS 5.1 không có module chung); cổng
   # tests/test_ps1_portable.py giữ mọi bản giống hệt nhau. Thứ tự dò:
-  #   MARKETING_STUDIO_PY -> <repo>/.venv -> python -> python3 -> py
+  #   MARKETING_STUDIO_PY -> venv runtime (nếu có) -> <repo>/.venv -> python -> python3 -> py
   # Mỗi ứng viên phải CHẠY được và tự khai là Python 3.10+: trên Windows `python3` có
   # thể là stub của Microsoft Store — Get-Command thấy, chạy thì hỏng.
-  param([string]$Repo)
+  param([string]$Repo, [string]$RuntimeRoot)
   $chay = {
     param([string]$exe)
     # Chuyen huong luong loi cua LENH NGOAI duoi `Stop`: PS 5.1 boc tung dong stderr thanh
@@ -46,26 +46,58 @@ function Find-Python {
     } catch { return $false }
   }
   if ($env:MARKETING_STUDIO_PY) {
-    if (& $chay $env:MARKETING_STUDIO_PY) { return $env:MARKETING_STUDIO_PY }
-    Write-Host ('Find-Python: MARKETING_STUDIO_PY=' + $env:MARKETING_STUDIO_PY + ' khong chay duoc Python 3.10+ -> DUNG.')
+    $explicit = $env:MARKETING_STUDIO_PY
+    if (Test-Path -LiteralPath $explicit -PathType Leaf) {
+      $explicit = (Get-Item -LiteralPath $explicit).FullName
+    } else {
+      $command = Get-Command -Name $explicit -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+      $explicit = if ($command) { $command.Path }
+    }
+    if ($explicit -and (& $chay $explicit)) { return $explicit }
+    Write-Host 'Find-Python: MARKETING_STUDIO_PY khong chay duoc Python 3.10+ -> DUNG.'
     return $null
   }
   $ung = @()
+  $anchor = if ($RuntimeRoot) { [System.IO.Path]::GetPathRoot($RuntimeRoot) }
+  $onWindows = [System.IO.Path]::DirectorySeparatorChar -eq [char]92
+  if ($anchor -and (-not $onWindows -or $anchor.Length -gt 2)) {
+    # Runtime do OpcOS quản lý. Chỉ đi qua các thành phần thật bên dưới gốc, kể
+    # cả khi người quản trị chọn một junction làm chính gốc runtime.
+    $parts = @('venvs', 'agent-marketing-team', 'bin', 'python')
+    if ($onWindows) {
+      $parts = @('venvs', 'agent-marketing-team', 'Scripts', ('python.' + 'exe'))
+    }
+    $item = Get-Item -LiteralPath $RuntimeRoot -Force -ErrorAction SilentlyContinue
+    foreach ($part in $parts) {
+      if (-not $item -or -not $item.PSIsContainer) { $item = $null; break }
+      $item = Get-Item -LiteralPath (Join-Path $item.FullName $part) -Force -ErrorAction SilentlyContinue
+      if ($item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        $item = $null
+        break
+      }
+    }
+    if ($item -and -not $item.PSIsContainer -and (& $chay $item.FullName)) { return $item.FullName }
+  }
   if ($Repo) {
     foreach ($con in @('Scripts', 'bin')) {
       $thu = Join-Path (Join-Path $Repo '.venv') $con
-      if (Test-Path $thu) {
-        $ung += @(Get-ChildItem -Path $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
+      if (Test-Path -LiteralPath $thu -PathType Container) {
+        $ung += @(Get-ChildItem -LiteralPath $thu -Filter 'python*' -File -ErrorAction SilentlyContinue |
           Where-Object { $_.BaseName -eq 'python' -or $_.BaseName -eq 'python3' } |
           Sort-Object Name | ForEach-Object { $_.FullName })
       }
     }
   }
-  $ung += @('python', 'python3', 'py')
+  foreach ($name in @('python', 'python3', 'py')) {
+    $cmd = Get-Command -Name $name -CommandType Application -ErrorAction SilentlyContinue |
+      Select-Object -First 1
+    if ($cmd) { $ung += $cmd.Path }
+  }
   foreach ($u in $ung) {
     if (& $chay $u) { return $u }
   }
-  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, .venv, python, python3, py) -> DUNG.'
+  Write-Host 'Find-Python: khong thay Python 3.10+ (MARKETING_STUDIO_PY, venv runtime, .venv, python, python3, py) -> DUNG.'
   return $null
 }
 
@@ -74,27 +106,24 @@ $cam = $PSScriptRoot
 # ── Trạm · engine · repo: phân giải, KHÔNG trỏ cứng đường của máy nào ────────
 # Cùng một file chạy ở Windows (PS 5.1) và macOS (pwsh 7), nên không có ổ đĩa, không có
 # thư mục người dùng nào được viết sẵn ở đây.
-#   Trạm   : đi LÊN từ thư mục chiến dịch tới thư mục có CHANNELS.md
-#            -> biến MARKETING_STUDIO_DATA -> không có thì DỪNG (không đoán thư mục trong nhà)
-#   Engine : <trạm>/engine — tên cố định; chỉ BẮT BUỘC khi runner không có ở chiến dịch lẫn repo
-#            (nấc 3 bên dưới), thiếu lúc đó thì DỪNG nêu đường thiếu. Không bao giờ dò `.news`
+#   Kho kênh: dùng cùng bộ chọn và kiểm đích với brand-paths.ps1.
+#   Engine  : runtime dùng chung -> <kho kênh>/engine, sau các runner của chiến dịch và repo.
 #   Repo   : biến MARKETING_STUDIO_HOME -> đi LÊN từ thư mục chiến dịch tới thư mục có
 #            scripts/pipeline/campaign_cfg.py (embedded: repo = CHA của trạm workspaces/)
 #            -> không có thì DỪNG. Không đoán thư mục chứa repo (`Code`, `Repo`…): tên đó
 #            là lựa chọn của từng máy, không phải hằng số của chương trình.
-$station = $null
-$d = $cam
-while ($d) {
-  if (Test-Path -LiteralPath (Join-Path $d 'CHANNELS.md')) { $station = $d; break }
-  $cha = Split-Path $d -Parent
-  if ($cha -eq $d) { break }
-  $d = $cha
+$opcos = ([string]$env:OPCOS_ROOT).Trim()
+if (-not $opcos -and $env:OPCOS_WORKSPACES) {
+  $wsRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:OPCOS_WORKSPACES.Trim())
+  $opcos = Split-Path -LiteralPath $wsRoot
 }
-if (-not $station) {
-  if ($env:MARKETING_STUDIO_DATA) { $station = $env:MARKETING_STUDIO_DATA }
-  else { throw 'khong xac dinh duoc tram: khong thay CHANNELS.md phia tren va MARKETING_STUDIO_DATA chua dat' }
+$stationContract = $opcos -or $env:WS_AGENT_MARKETING_TEAM -or $env:WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT
+if (-not $opcos) {
+  $homeOpcos = Join-Path $HOME 'OpcOS'
+  if (Test-Path -LiteralPath (Join-Path $homeOpcos 'system') -PathType Container) {
+    $opcos = $homeOpcos
+  }
 }
-$engine = Join-Path $station 'engine'
 $cfgRel = Join-Path 'scripts' (Join-Path 'pipeline' 'campaign_cfg.py')
 $repo = $null
 if ($env:MARKETING_STUDIO_HOME) { $repo = $env:MARKETING_STUDIO_HOME }
@@ -113,22 +142,50 @@ if (-not $repo) {
   exit 2
 }
 $cfgpy = Join-Path $repo $cfgRel
-Write-Host ('run.ps1: station=' + $station + ' engine=' + $engine + ' repo=' + $repo)
 if (-not (Test-Path -LiteralPath $cfgpy)) {
   Write-Host ('run.ps1: khong thay ' + $cfgpy + ' -> DUNG. Dat bien MARKETING_STUDIO_HOME = thu muc repo.')
   exit 2
 }
 
-$python = Find-Python -Repo $repo
+$repoRuntime = Join-Path $repo 'runtime'
+$runtime = ([string]$env:OPCOS_RUNTIME).Trim()
+if ($runtime) {
+  $runtimeAnchor = [System.IO.Path]::GetPathRoot($runtime)
+  if (-not $runtimeAnchor -or
+      ([System.IO.Path]::DirectorySeparatorChar -eq [char]92 -and $runtimeAnchor.Length -le 2)) {
+    throw 'WS_BAD_CONFIG: OPCOS_RUNTIME phai la duong tuyet doi.'
+  }
+}
+if (-not $runtime -and $opcos) { $runtime = Join-Path $opcos 'runtime' }
+$sharedEngine = if ($runtime) { Join-Path (Join-Path $runtime 'engines') 'agent-marketing-team' }
+$standaloneEngine = if (-not $opcos) { Join-Path $repoRuntime 'engines' }
+$cheDo = if ($stationContract) { 'OpcOS' } else { 'Standalone' }
+
+$python = Find-Python -Repo $repo -RuntimeRoot $runtime
 if (-not $python) { exit 2 }
 
+$env:PYTHONIOENCODING = 'utf-8'
 $logs = Join-Path $cam 'logs'
+# Bản chụp sinh LẠI mỗi lượt -> sửa campaign.md xong chạy lại là ăn ngay, không cache.
+$snap = Join-Path $logs ('config-' + (Get-Date -Format 'yyyy-MM-dd') + '.json')
+$guardPy = Join-Path (Join-Path (Join-Path $repo 'scripts') 'lib') 'station_target.py'
+$station = & {
+  $ErrorActionPreference = 'Continue'
+  & $python -I -B $guardPy --campaign $cam --snapshot $snap
+} | Select-Object -Last 1
+if ($LASTEXITCODE -eq 3) {
+  Write-Host 'run.ps1: chua co kho kenh de chay. Co du lieu cu o noi khac? Dung --station <duong>.'
+  exit 3
+}
+if ($LASTEXITCODE -ne 0 -or -not $station) {
+  throw 'run.ps1: kho kenh khong qua kiem tra dich.'
+}
+$engine = Join-Path $station 'engine'
+Write-Host ('run.ps1: station=' + $station + ' engine=' + $engine + ' repo=' + $repo)
+Write-Host ('run.ps1: ' + $cheDo + ' runtime=' + $(if ($runtime) { $runtime } else { $repoRuntime }))
+
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
-# Bản chụp sinh LẠI mỗi lượt -> sửa campaign.md xong chạy lại là ăn ngay, không cache.
-# Đây là NHẬT KÝ, không phải nguồn: đừng sửa tay, lượt sau ghi đè.
-$snap = Join-Path $logs ('config-' + (Get-Date -Format 'yyyy-MM-dd') + '.json')
-$env:PYTHONIOENCODING = 'utf-8'
 & $python $cfgpy --campaign $cam --out $snap
 if ($LASTEXITCODE -ne 0) {
   Write-Host 'run.ps1: campaign_cfg.py that bai -> DUNG. Khong chay tiep voi cau hinh thieu.'
@@ -138,18 +195,22 @@ if ($LASTEXITCODE -ne 0) {
 $cfg = Get-Content -LiteralPath $snap -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $cfg.runner) { Write-Host 'run.ps1: campaign.md thieu runtime.runner -> DUNG.'; exit 2 }
 
-# Runner tìm theo BA chỗ, ưu tiên từ gần tới xa:
+# Runner tìm theo thứ tự:
 #   1. ngay trong thư mục chiến dịch  (runner riêng của một chiến dịch, vd truyện)
 #   2. `scripts/runners/` của REPO    (runner dùng chung, đi kèm repo — bản clone có ngay)
-#   3. engine dùng chung của trạm     (<trạm>/engine — xem phần phân giải ở trên)
+#   3. engine trong runtime dùng chung
+#   4. <kho kênh>/engine
 # Chỗ 2 suy từ cùng biến $repo đã tìm ra `campaign_cfg.py`: một nguồn cho đường repo,
 # hai nguồn thì sớm muộn lệch nhau.
 $repoScripts = Join-Path $repo 'scripts'
 $runner = Join-Path $cam $cfg.runner
 if (-not (Test-Path -LiteralPath $runner)) { $runner = Join-Path $repoScripts (Join-Path 'runners' $cfg.runner) }
+foreach ($engineDir in @($sharedEngine, $standaloneEngine)) {
+  if (Test-Path -LiteralPath $runner) { break }
+  if ($engineDir) { $runner = Join-Path $engineDir $cfg.runner }
+}
 if (-not (Test-Path -LiteralPath $runner)) {
-  # Nấc 3 chỉ tới khi nấc 1-2 trượt: lúc đó `<trạm>/engine` mới là BẮT BUỘC (trạm vừa init không có nó).
-  if (-not (Test-Path -LiteralPath $engine)) { throw ('khong co engine: ' + $engine + ' (runner ' + $cfg.runner + ' khong co o chien dich: ' + $cam + ' , cung khong o repo: ' + (Join-Path $repoScripts 'runners') + ' ; neu chi go sai runtime.runner thi sua ten runner, dung tao engine)') }
+  if (-not (Test-Path -LiteralPath $engine)) { throw ('khong co engine: ' + $engine + ' (runner ' + $cfg.runner + ' khong co o chien dich: ' + $cam + ', cung khong o repo: ' + (Join-Path $repoScripts 'runners') + ', hay runtime: ' + $sharedEngine + ')') }
   $runner = Join-Path $engine $cfg.runner
 }
 if (-not (Test-Path -LiteralPath $runner)) { Write-Host ('run.ps1: khong thay runner ' + $cfg.runner); exit 2 }
@@ -170,9 +231,9 @@ function ConvertTo-ThamSo {
   $h = @{}
   for ($i = 0; $i -lt $Tokens.Count; $i++) {
     $t = [string]$Tokens[$i]
-    if ($t -notmatch '^-{1,2}[A-Za-z]') {
-      throw ("doi so runner khong doc duoc (tu " + $Nguon + "): '" + $t +
-             "' khong phai ten tham so dang -Ten. Ca chuoi: " + ($Tokens -join ' '))
+    if ($t -notmatch '^-{1,2}[A-Za-z][A-Za-z0-9_-]*\z') {
+      throw ("doi so runner khong doc duoc (tu " + $Nguon + ") tai vi tri " + ($i + 1) +
+             ": khong phai ten tham so dang -Ten.")
     }
     $ten = $t -replace '^-{1,2}', ''
     $ke  = $null
@@ -196,10 +257,17 @@ try {
 }
 $tham['Config'] = $snap
 
-# In ĐÚNG thứ sắp truyền xuống. Lượt chạy nền chỉ để lại cái log này; thiếu dòng này thì
-# lần sau tham số rơi mất lại phải dò lại từ đầu.
+# Nhật ký ghi tên tham số, để giá trị lại cho runner.
+Write-Host ('run.ps1: runner=' + $runner)
 Write-Host ('run.ps1: ' + $cfg.runner + ' <- ' +
-  (($tham.Keys | Sort-Object | ForEach-Object { '-' + $_ + ' ' + $tham[$_] }) -join ' '))
+  (($tham.Keys | Sort-Object | ForEach-Object { '-' + $_ }) -join ' '))
 
-& $runner @tham
-exit $LASTEXITCODE
+$pythonBefore = $env:MARKETING_STUDIO_PY
+try {
+  $env:MARKETING_STUDIO_PY = $python
+  & $runner @tham
+  $runnerExit = $LASTEXITCODE
+} finally {
+  $env:MARKETING_STUDIO_PY = $pythonBefore
+}
+exit $runnerExit
