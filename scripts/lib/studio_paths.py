@@ -281,10 +281,10 @@ def opcos_root(env=None, home=None, *, allow_home=True, repo=None) -> Path | Non
         return Path(workspaces).expanduser().absolute().parent
     if repo is not None:
         for folder in Path(repo).resolve().parents:
-            parent = folder.parent
-            if (folder.name.casefold() == "plugins" and (parent / "system").is_dir()
-                    and (parent / "paths.json").is_file()):
-                return parent
+            system = folder.parent / "system"
+            if (folder.name.casefold() == "plugins" and system.is_dir()
+                    and (system / "operations/lib/ws_resolve.py").is_file()):
+                return folder.parent
     if not allow_home:
         return None
     default = (Path(home) if home is not None else Path.home()) / "OpcOS"

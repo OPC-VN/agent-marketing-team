@@ -14,6 +14,9 @@ Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject
   Các gốc quét chồng lên trạm bị từ chối cũng được bỏ qua.
 - Bộ gọi giọng và video chuyển đường trạm đã chọn cho tiến trình con. Engine truyện và
   danh sách giọng báo lỗi cấu hình trạm ngay tại nơi gọi.
+- Nhận diện cây OpcOS qua bộ phân giải trạm kể cả khi `paths.json` đặt ngoài gốc.
+- Lượt dọn tuần khôi phục biến môi trường của phiên gọi. Đăng ký lịch sau lượt xem
+  trước chỉ lưu các đường trạm đã khai.
 
 ## 3.4.0 — chưa phát hành
 

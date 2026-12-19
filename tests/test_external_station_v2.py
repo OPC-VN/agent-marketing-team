@@ -150,18 +150,25 @@ def _run_ps(args, script, env):
                           errors="replace", timeout=30)
 
 
-@pytest.mark.parametrize("source", [None, "unrelated", "missing", "OPCOS_ROOT", "OPCOS_WORKSPACES"])
+@pytest.mark.parametrize("source", [None, "unrelated", "missing", "outside-root",
+                                     "OPCOS_ROOT", "OPCOS_WORKSPACES"])
 def test_weekly_cleanup_vo_that_moi_truong_toi_thieu(shell_station, source):
     script, opcos, env = shell_station
-    if source:
+    if source == "unrelated":
+        (opcos / "system").mkdir()
+    elif source:
         _install_fake_resolver(opcos)
-    if source == "missing":
+    if source in ("unrelated", "missing"):
         (opcos / "paths.json").write_text("{}")
+    elif source == "outside-root":
+        state = opcos.parent / "state"
+        state.mkdir()
+        (state / "paths.json").write_text("{}")
     if source in ("OPCOS_ROOT", "OPCOS_WORKSPACES"):
         env[source] = str(opcos if source == "OPCOS_ROOT" else opcos / "workspaces")
     run = _run_ps(["-File", str(script), "-DryRun"], script, env)
     output = run.stdout + run.stderr
-    if source == "missing":
+    if source in ("missing", "outside-root"):
         assert run.returncode == 2 and "OPCOS_ROOT" in output and "OPCOS_WORKSPACES" in output, output
         assert "CLEANUP_PRUNE" not in output
     else:
@@ -251,6 +258,37 @@ def test_register_tuan_ghim_khai_bao_va_chay_lai_qua_notify_gia(shell_station, r
     assert run.returncode == 0, run.stdout + run.stderr
     expected = declared if station_source else [remapped / SP.REPO_GIONG, remapped / SP.REPO_VIDEO]
     assert all(str(path.resolve()) in run.stdout for path in expected), run.stdout
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
+def test_register_tuan_sau_dry_run_cung_phien_khong_ghim_tram(shell_station):
+    script, opcos, env = shell_station
+    _install_fake_resolver(opcos)
+    notify = script.parent / "notify fake.ps1"
+    notify.touch()
+    run_both = script.parent / "run both.ps1"
+    run_both.write_text(
+        "param($Script)\n"
+        "function New-ScheduledTaskAction { param($Execute, $Argument); return $Argument }\n"
+        "function New-ScheduledTaskTrigger {}\nfunction New-ScheduledTaskSettingsSet {}\n"
+        "function Register-ScheduledTask { param($Action); Write-Host $Action }\n"
+        "$before = [Environment]::GetEnvironmentVariables()\n"
+        "& $Script -DryRun\n"
+        "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+        "& $Script -Register\n"
+        "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+        "$after = [Environment]::GetEnvironmentVariables()\n"
+        "$changed = @($before.Keys) + @($after.Keys) | Sort-Object -Unique |\n"
+        "  Where-Object { $before[$_] -cne $after[$_] }\n"
+        "Write-Output ('ENV_CHANGED=' + ($changed -join ','))\n"
+    )
+    env.update(NOTIFY_RUN=str(notify), OPCOS_ROOT=str(opcos), PYTHONIOENCODING="ascii")
+    run = _run_ps(["-File", str(run_both), str(script)], script, env)
+    output = run.stdout + run.stderr
+    assert run.returncode == 0 and "CLEANUP_PRUNE mode=dry-run" in output, output
+    token = output.split("-OpcosContext ", 1)[1].split('"', 1)[0]
+    assert json.loads(b64decode(token)) == {"OPCOS_ROOT": str(opcos)}
+    assert "ENV_CHANGED=" in run.stdout.splitlines(), output
 
 
 def _plist(repo, monkeypatch):

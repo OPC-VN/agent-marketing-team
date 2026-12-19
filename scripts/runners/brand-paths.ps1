@@ -250,7 +250,7 @@ function Get-DeclaredExternalStationValues {
 }
 
 function Get-ExternalStations {
-  $values = Get-DeclaredExternalStationValues
+  param([hashtable]$Values)
   if (-not $script:RepoRoot) {
     # Bản runner cũ chép vào trạm chỉ có các biến khai tại chỗ.
     $legacy = @{ voice = $null; video = $null }
@@ -671,9 +671,11 @@ function Get-GitAuthorArgs {
 # rồi dot-source file này, nên gán `$script:Engine` ở đây là GHI ĐÈ biến của runner. Trỏ nó
 # về trạm thì bản runner trong repo sẽ âm thầm gọi script của bản cũ trong trạm.
 $script:Engine       = $script:EngineDir
+# Chụp khai báo trước khi phân giải. Lịch chỉ lưu bản chụp này.
+$script:DeclaredExternalStations = Get-DeclaredExternalStationValues
 if (-not $DeferStationPaths) {
   $script:Station      = Get-StationRoot
-  $externalStations = Get-ExternalStations
+  $externalStations = Get-ExternalStations -Values $script:DeclaredExternalStations
   $script:VoiceStation = $externalStations.voice
   $script:VideoStation = $externalStations.video
   # Tiến trình con dùng đúng trạm đã phân giải ở đây.
