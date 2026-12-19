@@ -3,6 +3,14 @@
 Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject.toml`
 (`tests/test_version_sync.py` giữ điều này). Phiên bản chưa gắn tag ghi rõ "chưa phát hành".
 
+## 3.4.1 — chưa phát hành
+
+- Dùng bộ phân giải trạm OpcOS v2 cho giọng và video khi chưa có đường khai tường minh.
+  Runner PowerShell và Python dùng chung thứ tự và báo lỗi ngay nếu bản đồ trả đích sai.
+- Plist chỉ lưu đường trạm đã khai và chuyển tiếp gốc OpcOS để job đọc bản đồ khi chạy.
+  Khởi tạo kho marketing chỉ lưu đường trạm năng lực đã khai.
+- Dọn tuần chỉ quét media giọng và video ở trạm có `station.json` khai đúng nguồn tạo.
+
 ## 3.4.0 — chưa phát hành
 
 - Áp dụng hợp đồng trạm v2 cho phòng `03_MARKETING`. Slot `channels_root` định vị kho

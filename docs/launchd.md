@@ -76,6 +76,10 @@ trên 5 MB giữ 1 MB cuối), báo dung lượng từng trạm qua Telegram. **
 cả `--all` cũng bỏ qua: dời file theo lịch là quyết định của chủ máy. Xem trước, không chạm gì:
 `pwsh scripts/runners/run-weekly-cleanup.ps1 -DryRun`. Windows: `-Register`.
 
+Job chỉ quét trạm giọng và video khi `station.json` đọc được và `created_by` bắt đầu
+bằng `voice-studio` hoặc `video-studio` tương ứng. Với trạm thiếu dấu hiệu này,
+job ghi `CLEANUP_SKIP` với `reason=unverified-station` và tiếp tục dọn kho marketing.
+
 ### Lượt truyện: trần hai tầng (từ 1.1.8)
 
 Runner truyện tự canh lượt đầu 30600 s; quá trần mà `_resume.json` còn dải dở thì tự chạy tiếp
@@ -102,6 +106,15 @@ Mẫu gọi `<trạm>/<kênh>/<chiến dịch>/<runner>`. Chiến dịch tạo b
 nhưng một trạm lâu năm có thể đặt tên khác cho runner thật (ví dụ lượt truyện gọi
 `run-daily-truyen-p2.ps1`). Để mặc định mà tên thật khác thì job chạy đúng giờ và chết
 ngay vì không thấy file — nên tên runner là thứ khai, không phải thứ đoán.
+
+## Trạm giọng và video khi chạy theo lịch
+
+Plist chỉ điền `VOICE_STATION`, `VIDEO_STATION` và `OMNIVOICE_PY` từ giá trị đã khai
+tường minh lúc cài. Tên cũ `OMNIVOICE_DIR` và `VIDEO_ROOT` vẫn được nhận. Ô trống
+để job tự phân giải, theo cùng thứ tự với chạy tay. Trên máy OpcOS, plist chuyển tiếp
+gốc đã khai bằng `OPCOS_ROOT` hoặc `OPCOS_WORKSPACES` để job đọc bản đồ lúc chạy,
+kể cả khi môi trường của lịch chỉ có PATH. Khi bộ phân giải không chạy được, log
+nêu `ws_resolve.py` và tên trạm. Dựng lại plist nếu đổi biến đã khai hoặc gốc OpcOS.
 
 ## Con trỏ bí mật: TÊN ở mẫu, GIÁ TRỊ từ máy
 

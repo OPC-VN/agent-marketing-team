@@ -131,7 +131,6 @@ import runner_deps as RD  # noqa: E402
 import md_io  # noqa: E402
 import studio_contract as SC  # noqa: E402
 import studio_paths as SP  # noqa: E402
-import voice as VOICE  # noqa: E402
 
 PROG = "install_launchd.py"
 REPO = Path(__file__).resolve().parents[2]
@@ -183,48 +182,23 @@ def _python_tram() -> str:
     return sys.executable
 
 
-def _omnivoice_py(tram_giong: Path) -> str:
-    """Python của venv trạm giọng. Chưa cài thì trả đường CHỜ, không nổ.
-
-    Phân giải thật đi qua `voice.python_exe()` — chỗ DUY NHẤT trong repo biết thứ tự
-    `OMNIVOICE_PY` → `station.json: venv` (đường tương đối tính từ gốc trạm) → dò
-    `omnivoice/.venv`, và (máy có OpcOS) `R/venvs/agent-voice-studio/omnivoice`. Viết lại thứ tự đó ở
-    đây là tự tạo một bản thứ hai sẽ lệch.
-
-    Lý do không nổ khi thiếu: người ta cài lịch trước khi cài xong trạm giọng là chuyện
-    thường. `doctor` mới là chỗ nói "thiếu gì"; ở đây chỉ cần plist có một giá trị đọc
-    được, kèm một dòng nhắc để không ai tưởng nó đã sẵn sàng.
-
-    Đường chờ: máy có OpcOS (có R) thì chờ ở đúng chỗ `opcos-runtime ensure` sẽ dựng venv giọng —
-    `R/venvs/agent-voice-studio/omnivoice` — để plist không phải sửa lại sau khi cài; máy không có R
-    thì như cũ, `<trạm>/omnivoice/.venv`.
-    """
-    try:
-        return VOICE.python_exe(tram_giong)
-    except SC.StudioError:
-        con = "Scripts" if os.name == "nt" else "bin"
-        rt = SP.runtime_resource("venvs", SP.REPO_GIONG, VOICE.RUNTIME_VENV)
-        venv = rt if rt is not None else tram_giong / "omnivoice" / ".venv"
-        return str(venv / con / "python")
-
-
 def cho_trong(station=None) -> tuple[dict, list[str]]:
-    """Bảng chỗ trống + danh sách cảnh báo (thứ phải đoán vì chưa khai)."""
+    """Bảng chỗ trống. Các đường tự dò được chọn lúc job chạy."""
     nhac: list[str] = []
     tram = SP.root(station)
-    voice = SP.voice_station()
-    video = SP.video_station()
-    # Không đoán một thư mục trong nhà: chưa thấy trạm (biến → .env → studio.local.json → repo
-    # anh em) thì plist mang chuỗi RỖNG — mọi nơi đọc coi rỗng là "chưa đặt" và nêu tên biến.
+    voice = SP.declared_external_station("voice", REPO)
+    video = SP.declared_external_station("video", REPO)
     if voice is None:
-        nhac.append("chưa thấy trạm giọng (VOICE_STATION / repo anh em agent-voice-studio) — "
-                    "plist để trống (kiểm bằng doctor)")
+        nhac.append("VOICE_STATION/OMNIVOICE_DIR chưa khai — job sẽ phân giải trạm giọng khi chạy")
     if video is None:
-        nhac.append("chưa thấy trạm video (VIDEO_STATION / repo anh em agent-video-studio) — "
-                    "plist để trống (kiểm bằng doctor)")
-    ovpy = _omnivoice_py(voice) if voice is not None else ""
-    if not (ovpy and Path(ovpy).is_file()):
-        nhac.append(f"OMNIVOICE_PY chưa chạy được ({ovpy or 'rỗng'}) — job có giọng sẽ đỏ")
+        nhac.append("VIDEO_STATION/VIDEO_ROOT chưa khai — job sẽ phân giải trạm video khi chạy")
+    ovpy = (SP.secret_env("OMNIVOICE_PY", REPO) or "").strip()
+    if ovpy:
+        ovpy = str(Path(ovpy).expanduser())
+        if not Path(ovpy).is_file():
+            nhac.append("OMNIVOICE_PY đã khai nhưng chưa thấy tệp — kiểm bằng doctor")
+    opcos = SP.opcos_root(allow_home=False) if (os.environ.get("OPCOS_ROOT") or "").strip() else None
+    workspaces = (os.environ.get("OPCOS_WORKSPACES") or "").strip()
     return {
         "__HOME__": str(Path.home()),
         "__REPO__": str(REPO),
@@ -233,6 +207,8 @@ def cho_trong(station=None) -> tuple[dict, list[str]]:
         "__VOICE_STATION__": str(voice) if voice is not None else "",
         "__VIDEO_STATION__": str(video) if video is not None else "",
         "__OMNIVOICE_PY__": ovpy,
+        "__OPCOS_ROOT__": str(opcos) if opcos else "",
+        "__OPCOS_WORKSPACES__": str(Path(workspaces).expanduser().absolute()) if workspaces else "",
     }, nhac
 
 
@@ -442,12 +418,18 @@ def render(label: str, bang: dict, bi_mat: dict | None = None,
         return k
 
     t = _CHO_TRONG.sub(_thay, t)
-    if (them or bien) and not _CHO_THEM.search(t):
-        raise SC.ContractError(f"{label}: mẫu không có chỗ `__ENV_EXTRA__` cho khoá env/vars")
+    # launchd không thừa kế môi trường shell. Chuyển gốc đã khai để job đọc lại bản đồ.
+    opcos_env = {name: bang[f"__{name}__"] for name in ("OPCOS_ROOT", "OPCOS_WORKSPACES")
+                 if bang.get(f"__{name}__")}
+    if (them or bien or opcos_env) and not _CHO_THEM.search(t):
+        raise SC.ContractError(f"{label}: mẫu không có chỗ `__ENV_EXTRA__` cho biến bổ sung")
     sot = sorted(sot)
     if sot:
         raise SC.ContractError(f"{label}: còn chỗ trống chưa điền {sot}")
-    dong_them = []
+    dong_them = [
+        f"    <key>{name}</key><string>{saxutils.escape(str(value))}</string>\n"
+        for name, value in opcos_env.items()
+    ]
     for n in them or []:
         if not SP.la_con_tro_bi_mat(n) or n not in bi_mat:
             raise SC.ContractError(f"{label}: con trỏ thêm {n} chưa có giá trị")

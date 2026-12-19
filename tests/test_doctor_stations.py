@@ -499,7 +499,8 @@ def test_doctor_silent_when_station_env_set(may, tmp_path, monkeypatch):
     (ws / "CHANNELS.md").write_text("x", encoding="utf-8")
     dat_opcos_gia(monkeypatch, tmp_path, str(tmp_path / "ws"))
     kq = DR.kham()                                           # MARKETING_STUDIO_DATA đã đặt (may)
-    assert not [x for x in kq["warn"] + kq["info"] if "OPCOS_WORKSPACES" in x or "--station" in x]
+    assert not [x for x in kq["warn"] + kq["info"]
+                if "OPCOS_WORKSPACES" in x or "máy có trạm OpcOS" in x]
 
 
 def test_doctor_notes_opcos_dir_without_marker(may, tmp_path, monkeypatch):

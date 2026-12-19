@@ -52,8 +52,8 @@ HUONG_DAN = (
     "     INSTALL.md của repo đó (hoặc cài chung venv của agent-video-studio)\n"
     "  2. <python của venv đó> -m voice_studio init --yes   (máy có OPCOS_ROOT hoặc OPCOS_WORKSPACES\n"
     "     dùng đường từ ws-resolve station agent-voice-studio, còn lại dùng <repo giọng>/workspaces/)\n"
-    "  3. xong — repo này tự nhận repo anh em cùng thư mục cha, trạm workspaces/ và .venv\n"
-    "     của nó. Trạm/venv ở chỗ khác thì khai VOICE_STATION=<trạm>, OMNIVOICE_PY=<python>\n"
+    "  3. repo này tìm trạm qua OpcOS (OPCOS_ROOT hoặc OPCOS_WORKSPACES), rồi tới repo anh em.\n"
+    "     Có thể khai VOICE_STATION=<trạm>, OMNIVOICE_PY=<python> để chọn đường tường minh\n"
     "     trong <repo>/.env (embedded) hoặc biến môi trường.\n"
     "Hướng dẫn đầy đủ: skills/voice-routing/references/install-omnivoice.md của repo đó."
 )

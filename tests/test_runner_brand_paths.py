@@ -52,6 +52,8 @@ def _ban_sao_khong_registry(dich: Path) -> Path:
     guard = dich.parent.parent / "lib" / "station_target.py"
     guard.parent.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "scripts/lib/station_target.py", guard)
+    for name in ("studio_paths.py", "md_io.py", "studio_contract.py"):
+        shutil.copyfile(ROOT / "scripts/lib" / name, guard.parent / name)
     return dich
 
 
@@ -173,7 +175,7 @@ def test_khong_Config_thi_tram_embedded_la_workspace(bo_cuc):
 # Nhà giả (`sandbox_home`) mồi một thư mục ẩn kiểu cũ mang CHANNELS.md; thêm các thư mục ẩn cũ
 # của trạm video/giọng mang dấu. Bản cũ thấy chúng là lấy làm trạm (kèm WARN). Nay: không biến, không
 # studio.local.json, không repo anh em, không <repo>/workspaces ⇒ `Get-StationRoot` NÉM nêu MARKETING_STUDIO_DATA,
-# `Get-VideoStation`/`Get-VoiceStation` trả `$null` — đúng như Python (`resolve_station` nguồn
+# hai đường trạm năng lực là `$null` — đúng như Python (`resolve_station` nguồn
 # "default" / `video_station()`/`voice_station()` là None).
 
 @pytest.fixture
@@ -461,3 +463,30 @@ def test_goi_y_Config_thang_workspace(bo_cuc_trong):
     cfg = _viet(khac / "k" / "c" / "logs" / "config.json", "{}")
     assert _cung(_ket_qua_ps(bo_cuc_trong)["station"], mkt / "workspaces")
     assert _cung(_ket_qua_ps(bo_cuc_trong, config=str(cfg))["station"], khac)
+
+
+def test_v2_PS_va_Python_cung_tram(bo_cuc, monkeypatch):
+    b = bo_cuc
+    opcos = b["tmp"] / "opcos"
+    resolver = _viet(opcos / "system/operations/lib/ws_resolve.py",
+                     "import sys\nfrom pathlib import Path\n"
+                     "print(Path(__file__).parents[4] / 'mapped' / sys.argv[2])\n")
+    for key in ("agent-voice-studio", "agent-video-studio"):
+        (b["tmp"] / "mapped" / key).mkdir(parents=True)
+    SP = _py_voi_repo(monkeypatch, b)
+    monkeypatch.setenv("OPCOS_ROOT", str(opcos))
+    r = _chay_tho(b, _IN_KET_QUA, env_them={"OPCOS_ROOT": str(opcos)})
+    assert r.returncode == 0, r.stdout + r.stderr
+    kq = json.loads(r.stdout.strip().splitlines()[-1])
+    assert _cung(kq["voice"], b["tmp"] / "mapped" / SP.REPO_GIONG)
+    assert _cung(kq["video"], b["tmp"] / "mapped" / SP.REPO_VIDEO)
+    assert _cung(SP.voice_station(), kq["voice"]) and _cung(SP.video_station(), kq["video"])
+    resolver.write_text("raise SystemExit(7)\n", encoding="utf-8")
+    r = _chay_tho(b, _IN_KET_QUA, env_them={"OPCOS_ROOT": str(opcos)})
+    assert r.returncode != 0 and "ws_resolve.py" in r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("name", ["VOICE_STATION", "OMNIVOICE_DIR", "VIDEO_STATION", "VIDEO_ROOT"])
+def test_PS_tu_choi_bien_tram_tuong_doi(bo_cuc, name):
+    r = _chay_tho(bo_cuc, _IN_KET_QUA, env_them={name: "relative/path"})
+    assert r.returncode != 0 and name in r.stdout + r.stderr

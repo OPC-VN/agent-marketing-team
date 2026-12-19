@@ -547,10 +547,10 @@ def kham_nang_luc(so: So, tram: Path):
         vi_kenh += " đang cần nó"
 
     giong = _kham_mot_tram(
-        so, "giọng", SP.voice_station(), bool(khai_kenh), vi_kenh or "đã khai biến",
+        so, "giọng", SP.voice_station(), bool(khai_kenh), vi_kenh or "đã chọn trạm",
         "agent-voice-studio", VOICE.HUONG_DAN, "voice-studio init")
     video = _kham_mot_tram(
-        so, "video", SP.video_station(), False, "đã khai biến",
+        so, "video", SP.video_station(), False, "đã chọn trạm",
         "agent-video-studio", VIDEO.HUONG_DAN, "video-studio init")
 
     can_goi = [g for g, dung in (("voice_studio", giong), ("video_studio", video)) if dung]

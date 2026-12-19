@@ -27,8 +27,11 @@ def tao_resolver_gia(root, target=OPCOS_STATION):
         from pathlib import Path
 
         args = sys.argv[1:]
-        assert args[1] == "agent-marketing-team" and args[-2] == "--manifest"
         root = Path(__file__).resolve().parents[3]
+        if args in (["station", "agent-voice-studio"], ["station", "agent-video-studio"]):
+            print(root / "external-stations" / args[1])
+            sys.exit(0)
+        assert args[1] == "agent-marketing-team" and args[-2] == "--manifest"
         mapping = json.loads((root / "station-map.json").read_text(encoding="utf-8"))
         expected = {
             "version": 2,
@@ -58,6 +61,8 @@ def tao_resolver_gia(root, target=OPCOS_STATION):
         """), encoding="utf-8")
     (root / "station-map.json").write_text(
         json.dumps({"area_id": "marketing_workspace", "target": target.as_posix()}), encoding="utf-8")
+    for key in ("agent-voice-studio", "agent-video-studio"):
+        (root / "external-stations" / key).mkdir(parents=True, exist_ok=True)
     return resolver
 
 

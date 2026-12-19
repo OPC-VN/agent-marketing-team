@@ -48,7 +48,7 @@ Không đường nào trong repo được giả định tên thư mục chứa c
 giọng/video và python của trạm giọng đi theo thứ tự:
 
     biến môi trường → <repo>/.env (embedded) → studio.local.json
-    → repo anh em cùng thư mục cha (nhận bằng pyproject.toml: name) → chưa có
+    → bản đồ trạm OpcOS → repo anh em cùng thư mục cha (nhận bằng pyproject.toml: name) → chưa có
 
 Đường repo web (`brand.repo`, `web_target.repo`, `WEB_REPO_DIR`) nhận `${TÊN}` và đường
 TƯƠNG ĐỐI — tương đối tính theo thư mục cha của bản clone này (`duong_repo_web`).
@@ -63,7 +63,6 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import md_io  # noqa: E402
 import studio_contract as SC  # noqa: E402
 from station_target import (LEGACY_ENV, SLOT_ENV, STATION_ENV, StationTargetError,
                             validate_station_target)  # noqa: E402
@@ -535,36 +534,90 @@ def hook_env(repo=None) -> dict:
 
 # ── hai trạm năng lực kia (hợp đồng ba trạm, §2.4a của kế hoạch) ───────────────────────
 
-def _tram_ngoai(ten_moi, ten_cu, khoa, len_mot_cap=False, repo=None) -> Path | None:
-    """Tên biến được truyền vào dưới dạng GIÁ TRỊ đã đọc, nhưng nơi gọi phải viết
-    `os.environ.get("TÊN")` bằng chữ literal — cổng `test_docs_drift` quét theo mẫu đó để
-    bắt mọi biến code đang đọc. Đọc qua một biến trung gian là biến mất khỏi cổng."""
-    v = (ten_moi or "").strip()
-    if v:
-        return Path(v).expanduser().resolve()
-    v = (ten_cu or "").strip()
-    if v:
-        p = Path(v).expanduser().resolve()
-        return p.parent if len_mot_cap else p
-    v = str(local_config(repo).get(khoa) or "").strip()
-    return Path(v).expanduser().resolve() if v else None
+def _duong_tram_ngoai(value, source) -> Path | None:
+    value = str(value or "").strip()
+    if not value:
+        return None
+    try:
+        path = Path(value).expanduser()
+    except RuntimeError as error:
+        raise StudioPathsError(f"{source}: không mở rộng được thư mục người dùng") from error
+    if not path.is_absolute() or any(c in value for c in "\x00\r\n"):
+        raise StudioPathsError(f"{source} phải trỏ tới một đường dẫn tuyệt đối")
+    return Path(os.path.normpath(path))
 
 
-def voice_station(repo=None) -> Path | None:
+def declared_external_station(kind, repo=None, *, read_env=None) -> Path | None:
+    """Chỉ đọc biến được khai, dùng chung cho bộ cài và bước đầu khi chạy."""
+    read = read_env if read_env is not None else lambda name: secret_env(name, repo)
+    if kind == "voice":
+        path = _duong_tram_ngoai(read("VOICE_STATION"), "VOICE_STATION")
+        if path is not None:
+            return path
+        engine = _duong_tram_ngoai(read("OMNIVOICE_DIR"), "OMNIVOICE_DIR")
+        return engine.parent if engine is not None else None
+    return (_duong_tram_ngoai(read("VIDEO_STATION"), "VIDEO_STATION")
+            or _duong_tram_ngoai(read("VIDEO_ROOT"), "VIDEO_ROOT"))
+
+
+def _opcos_external_station(repo_key, env) -> Path | None:
+    root = opcos_root(env, allow_home=False)
+    if root is None:
+        return None
+    resolver = root / "system/operations/lib/ws_resolve.py"
+    source = f"WS_BAD_CONFIG: ws_resolve.py cho {repo_key} (OPCOS_ROOT={root})"
+    if not resolver.is_file():
+        raise StudioPathsError(f"{source}: không tìm thấy bộ phân giải; kiểm OPCOS_ROOT/OPCOS_WORKSPACES")
+    child_env = {**env, "OPCOS_ROOT": str(root), "PYTHONIOENCODING": "utf-8"}
+    workspaces = (env.get("OPCOS_WORKSPACES") or "").strip()
+    if workspaces:
+        child_env["OPCOS_WORKSPACES"] = str(Path(workspaces).expanduser().absolute())
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", str(resolver), "station", repo_key],
+            env=child_env, capture_output=True, encoding="utf-8", timeout=30,
+        )
+    except (OSError, UnicodeError, subprocess.TimeoutExpired) as error:
+        raise StudioPathsError(f"{source}: không chạy được bộ phân giải") from error
+    if result.returncode:
+        raise StudioPathsError(f"{source}: mã thoát {result.returncode}")
+    lines = result.stdout.splitlines()
+    if len(lines) != 1 or "\x00" in lines[0] or not Path(lines[0]).is_absolute():
+        raise StudioPathsError(f"{source}: bộ phân giải phải trả đúng một đường tuyệt đối")
+    path = Path(lines[0])
+    if not path.is_dir():
+        raise StudioPathsError(f"{source}: đường trả về không phải thư mục trạm đang tồn tại")
+    return path.resolve()
+
+
+def _tram_ngoai(kind, repo_key, repo, *, env=None, read_env=None) -> Path | None:
+    if env is not None and read_env is None:
+        read_env = env.get
+    declared = declared_external_station(kind, repo, read_env=read_env)
+    if declared is not None:
+        return declared
+    # Môi trường giả do bên gọi truyền vào không được dò repo thật khi không chỉ định repo.
+    use_repo = repo is not None or env is None
+    key = f"{kind}_station"
+    local = _duong_tram_ngoai(local_config(repo).get(key), f"{LOCAL_CONFIG}#{key}") if use_repo else None
+    if local is not None:
+        return local
+    mapped = _opcos_external_station(repo_key, os.environ if env is None else env)
+    if mapped is not None:
+        return mapped
+    return tram_anh_em(repo_key, repo) if use_repo else None
+
+
+def voice_station(repo=None, *, env=None, read_env=None) -> Path | None:
     """Trạm giọng: `VOICE_STATION` → `OMNIVOICE_DIR` (tên CŨ = thư mục ENGINE, lùi một cấp)
-    → `studio.local.json: voice_station` → trạm của repo anh em `agent-voice-studio` (cùng
-    thư mục cha) → None (chưa cài `agent-voice-studio`)."""
-    return (_tram_ngoai(secret_env("VOICE_STATION", repo), secret_env("OMNIVOICE_DIR", repo),
-                        "voice_station", len_mot_cap=True, repo=repo)
-            or tram_anh_em(REPO_GIONG, repo))
+    → `studio.local.json: voice_station` → OpcOS v2 → repo anh em → None."""
+    return _tram_ngoai("voice", REPO_GIONG, repo, env=env, read_env=read_env)
 
 
-def video_station(repo=None) -> Path | None:
+def video_station(repo=None, *, env=None, read_env=None) -> Path | None:
     """Trạm video: `VIDEO_STATION` → `VIDEO_ROOT` (tên cũ) → `studio.local.json: video_station`
-    → trạm của repo anh em `agent-video-studio` (cùng thư mục cha) → None (chưa cài)."""
-    return (_tram_ngoai(secret_env("VIDEO_STATION", repo), secret_env("VIDEO_ROOT", repo),
-                        "video_station", repo=repo)
-            or tram_anh_em(REPO_VIDEO, repo))
+    → OpcOS v2 → repo anh em → None."""
+    return _tram_ngoai("video", REPO_VIDEO, repo, env=env, read_env=read_env)
 
 
 # ── repo anh em: suy từ THƯ MỤC CHA của bản clone, không từ một tên thư mục cố định ─────
@@ -698,6 +751,8 @@ def channels(station=None) -> list[dict]:
     so = kiem_dich(src / SO_KENH, source="sổ kênh", within=src)
     if not so.is_file():
         return []
+    import md_io
+
     fm, _ = md_io.read_fm(so)
     ra = []
     for c in (fm.get("channels") or []):
@@ -777,6 +832,21 @@ def post_id(content_id: str, channel: str, post_format: str) -> str:
 
 if __name__ == "__main__":
     try:
+        if len(sys.argv) == 3 and sys.argv[1] == "--external-stations":
+            repo = Path(sys.argv[2])
+            # Get-EnvVar của runner giữ thứ tự tiến trình, registry User và .env.
+            sys.stdin.reconfigure(encoding="utf-8-sig")
+            try:
+                supplied = json.load(sys.stdin)
+            except ValueError as error:
+                raise StudioPathsError("studio_paths.py: đầu vào trạm giọng/video phải là JSON UTF-8") from error
+            if not isinstance(supplied, dict):
+                raise StudioPathsError("studio_paths.py: đầu vào trạm giọng/video phải là một object JSON")
+            voice = voice_station(repo, read_env=supplied.get)
+            video = video_station(repo, read_env=supplied.get)
+            print(json.dumps({"voice": str(voice) if voice else None,
+                              "video": str(video) if video else None}))
+            sys.exit(0)
         kho_kenh, nguon = resolve_station()
         if nguon == "channels_root":
             require_channels_registry(kho_kenh)

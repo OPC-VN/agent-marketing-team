@@ -210,12 +210,28 @@ def thu_muc_log(tram: Path, giong: Path | None) -> list[Path]:
 
 # ── việc chính ─────────────────────────────────────────────────────────────────
 
+def _tram_da_xac_minh(path, label, var, prefix) -> Path | None:
+    if path is None:
+        _in(f"CLEANUP_SKIP label={label} reason=no-station var={var}")
+        return None
+    try:
+        doc = json.loads((path / "station.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        doc = {}
+    creator = doc.get("created_by") if isinstance(doc, dict) else None
+    if isinstance(creator, str) and creator.startswith(prefix):
+        return path
+    _in(f"CLEANUP_SKIP label={label} reason=unverified-station")
+    return None
+
+
 def lam(a) -> dict:
     tram, nguon = SP.resolve_station(a.station)
     if not tram.is_dir():
         raise SC.StationMissing(f"chưa có trạm marketing {tram} (nguồn: {nguon}). "
                                 + SC.GOI_Y_DU_LIEU_CU)
-    giong, video = SP.voice_station(), SP.video_station()
+    giong = _tram_da_xac_minh(SP.voice_station(), "giong", "VOICE_STATION", "voice-studio")
+    video = _tram_da_xac_minh(SP.video_station(), "video", "VIDEO_STATION", "video-studio")
     hom_nay = _dt.date.today()
     rac = tram / TRASH
     dich = rac / hom_nay.isoformat()
@@ -224,12 +240,6 @@ def lam(a) -> dict:
     SC.log(f"[dọn] {'XEM TRƯỚC (dry-run) — không chạm gì' if dry else 'chạy thật'} · trạm {tram}")
     do: list[str] = []
     ma_prune = 0
-    # Trạm chưa phân giải được = phần đó KHÔNG được quét/xoay/đo — nói ra, đừng ✅ im lặng.
-    for nhan, p, bien in (("giong", giong, "VOICE_STATION"), ("video", video, "VIDEO_STATION")):
-        if p is None or not Path(p).is_dir():
-            SC.log(f"[dọn] BỎ QUA trạm {nhan}: chưa phân giải được ({bien}) — không quét, không đo")
-            _in(f"CLEANUP_SKIP label={nhan} reason=no-station var={bien}")
-
     # 1 — mỗi bước bọc riêng: ngoại lệ ở bước này không được chặn các bước sau
     doi_f = doi_b = giu_f = 0
     kq: dict = {}
