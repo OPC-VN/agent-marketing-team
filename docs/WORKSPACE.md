@@ -109,6 +109,24 @@ bạn chỉ định — biến, `--station`, hoặc chọn `separate` lúc cài.
 Biến đứng **trước** `studio.local.json` là có chủ đích: máy nào đã đặt biến từ trước thì một
 file cấu hình lạc vào repo không được phép cướp trạm.
 
+**Trạm giọng và video.** Khi chạy, Python và PowerShell ưu tiên biến `VOICE_STATION` /
+`VIDEO_STATION`, rồi tên cũ `OMNIVOICE_DIR` / `VIDEO_ROOT`.
+`OMNIVOICE_DIR` chỉ thư mục engine nên lấy thư mục cha làm gốc trạm. Nếu khai cả
+`VOICE_STATION` và `OMNIVOICE_DIR`, chúng phải cùng chỉ một trạm giọng. Tiếp theo là
+`voice_station` / `video_station` trong `studio.local.json`, bản đồ trạm OpcOS v2
+(khi có `OPCOS_ROOT` hoặc `OPCOS_WORKSPACES`), rồi repo anh em cùng thư mục cha.
+Đường khai phải tuyệt đối, có thể bắt đầu bằng `~`. Khi bộ phân giải OpcOS báo lỗi hoặc
+trả đường không hợp lệ, lệnh dừng và nêu nguồn lỗi. Bộ khởi tạo chỉ lưu đường trạm
+đã khai tường minh. Các đường đã lưu trong `studio.local.json` vẫn được ưu tiên hơn
+bản đồ. Kiểm hai trường này nếu chuyển sang dùng bản đồ v2.
+Nếu repo nằm trong cây `plugins/` cạnh `system/operations/lib/ws_resolve.py` của OpcOS và chưa
+khai đường trạm, hãy đặt `OPCOS_ROOT` hoặc `OPCOS_WORKSPACES`. Thiếu cả hai thì lệnh dừng trước
+khi dò repo anh em.
+Khi đăng ký lịch dọn tuần trên Windows, lịch giữ các biến trạm đã khai hoặc đường
+chỉ định bằng `-VoiceStation`, `-VideoStation`. Nếu runner đã tự điền biến trạm trong
+cùng phiên, lượt dọn tuần bỏ qua giá trị còn khớp dấu tự điền. Khai báo qua registry
+User vẫn được đọc. Trạm chưa khai được phân giải lúc chạy.
+
 **Bí mật** đi theo thứ tự riêng: biến môi trường → `<repo>/.env` (**chỉ** khi
 `mode = embedded`) → kho secret của máy. Luật ba tầng không đổi — biến và `.env` giữ **đường
 dẫn**, file ngoài git giữ **giá trị**. Chi tiết:

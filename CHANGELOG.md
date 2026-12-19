@@ -3,6 +3,23 @@
 Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject.toml`
 (`tests/test_version_sync.py` giữ điều này). Phiên bản chưa gắn tag ghi rõ "chưa phát hành".
 
+## 3.4.1 — chưa phát hành
+
+- Dùng bộ phân giải trạm OpcOS v2 cho giọng và video khi chưa có đường khai tường minh.
+  Runner PowerShell và Python dùng chung thứ tự và báo lỗi ngay nếu bản đồ trả đích sai.
+- Plist chỉ lưu đường trạm đã khai và chuyển tiếp gốc OpcOS để job đọc bản đồ khi chạy.
+  Lịch dọn tuần Windows cũng giữ gốc OpcOS và đường trạm đã khai, đồng thời hỗ trợ Python
+  trong runtime của OpcOS. Khởi tạo kho marketing chỉ lưu đường trạm năng lực đã khai.
+- Dọn tuần chỉ quét media giọng và video ở trạm có `station.json` khai đúng nguồn tạo.
+  Các gốc quét chồng lên trạm bị từ chối cũng được bỏ qua.
+- Bộ gọi giọng và video chuyển đường trạm đã chọn cho tiến trình con. Engine truyện và
+  danh sách giọng báo lỗi cấu hình trạm ngay tại nơi gọi.
+- Nhận diện cây OpcOS qua bộ phân giải trạm kể cả khi `paths.json` đặt ngoài gốc.
+- Lượt dọn tuần khôi phục biến môi trường của phiên gọi. Đăng ký lịch sau lượt xem
+  trước chỉ lưu các đường trạm đã khai.
+- Lịch dọn tuần bỏ qua đường trạm do runner trước tự điền trong cùng phiên PowerShell.
+- Khai `MARKETING_AUTO_STATIONS` trong tài liệu và cô lập hai nhóm kiểm thử khỏi cấu hình trạm của máy chạy.
+
 ## 3.4.0 — chưa phát hành
 
 - Áp dụng hợp đồng trạm v2 cho phòng `03_MARKETING`. Slot `channels_root` định vị kho

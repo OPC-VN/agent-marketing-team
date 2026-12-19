@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import studio_paths as SP
 
 ROOT = Path(__file__).resolve().parents[1]
 STORY = ROOT / "scripts" / "runners" / "story"
@@ -86,7 +87,8 @@ def test_voice_station_khong_ghep_omnivoice_va_nhan_ten_cu(cay, monkeypatch):
     monkeypatch.setenv("OMNIVOICE_DIR", str(cay["giong"] / "omnivoice"))
     assert TP.voice_station() == str(cay["giong"])
     monkeypatch.setenv("VOICE_STATION", str(cay["tmp"] / "khac"))
-    assert TP.voice_station() == str(cay["tmp"] / "khac")        # tên mới thắng tên cũ
+    with pytest.raises(SP.StudioPathsError, match="VOICE_STATION.*OMNIVOICE_DIR"):
+        TP.voice_station()
 
 
 def test_media_nhac_o_tram_giong_hinh_o_tram_video(cay, monkeypatch):

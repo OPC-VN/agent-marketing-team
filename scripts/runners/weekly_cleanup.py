@@ -76,11 +76,13 @@ def _mb(b: int) -> str:
     return f"{b / 1024 ** 2:,.1f} MB" if b < 1024 ** 3 else f"{b / 1024 ** 3:,.2f} GB"
 
 
-def co_thu_muc(p: Path) -> int:
+def co_thu_muc(p: Path, rejected=()) -> int:
     """Tổng byte dưới `p`, KHÔNG đi xuyên symlink/junction (đếm trùng hoặc đếm cây ngoài trạm)."""
     tong, ngan = 0, [str(p)]
     while ngan:
         d = ngan.pop()
+        if rejected and any(Path(d).resolve().is_relative_to(p) for p in rejected):
+            continue
         try:
             with os.scandir(d) as it:
                 for e in it:
@@ -100,31 +102,41 @@ def co_thu_muc(p: Path) -> int:
 
 # ── 1. dời media đã đăng ───────────────────────────────────────────────────────
 
-def goc_quet(tram: Path, giong: Path | None, video: Path | None) -> list[str]:
+def _overlaps_rejected(path: Path, rejected) -> bool:
+    if not rejected:
+        return False
+    real = path.resolve()
+    return any(real.is_relative_to(p) or p.is_relative_to(real) for p in rejected)
+
+
+def goc_quet(tram: Path, giong: Path | None, video: Path | None, rejected=()) -> list[str]:
     """`NHÃN=ĐƯỜNG` cho prune_media. Thư mục con của trạm marketing (không gồm `_trash`), cộng
     nguyên trạm giọng/video. `_trash` không bao giờ là gốc: prune_media từ chối `--move-to`
-    nằm trong gốc, và quét thùng rác là dời đi dời lại chính nó."""
+    nằm trong gốc, và quét thùng rác là dời đi dời lại chính nó. Bỏ cả gốc chứa hoặc nằm
+    trong trạm bị từ chối, kể cả qua liên kết."""
     ra = []
     if tram.is_dir():
         for d in sorted(tram.iterdir()):
-            if d.is_dir() and not d.name.startswith(("_", ".")) and d.name not in KHONG_QUET:
+            if (d.is_dir() and not d.name.startswith(("_", ".")) and d.name not in KHONG_QUET
+                    and not _overlaps_rejected(d, rejected)):
                 ra.append(f"{d.name}={d}")
     for nhan, p in (("tram-giong", giong), ("tram-video", video)):
-        if p is not None and Path(p).is_dir() and Path(p).resolve() != tram.resolve():
+        if (p is not None and Path(p).is_dir() and Path(p).resolve() != tram.resolve()
+                and not _overlaps_rejected(Path(p), rejected)):
             ra.append(f"{nhan}={p}")
     return ra
 
 
-def so_dang(tram: Path) -> list[str]:
+def so_dang(tram: Path, rejected=()) -> list[str]:
     """Sổ đăng của trạm (`truyen-state.json`, `playlist-youtube.json` ở `<kênh>/<chiến dịch>/`)."""
     ra = []
     for ten in SO_DANG:
-        ra += [str(p) for p in sorted(tram.glob(f"*/*/{ten}"))]
+        ra += [str(p) for p in sorted(tram.glob(f"*/*/{ten}")) if not _overlaps_rejected(p, rejected)]
     return ra
 
 
 def doi_media(tram: Path, goc: list[str], dich: Path, days: int, dry: bool,
-              ke_khai: Path | None = None) -> tuple[int, dict]:
+              ke_khai: Path | None = None, *, rejected=()) -> tuple[int, dict]:
     """Gọi prune_media (tiến trình con — cách ly, đúng dòng lệnh người chạy tay). -> (mã, kq).
 
     `ke_khai`: tên kê khai RIÊNG cho lượt này (có giờ) — chạy hai lần trong ngày cùng dời vào
@@ -136,7 +148,7 @@ def doi_media(tram: Path, goc: list[str], dich: Path, days: int, dry: bool,
            "web-first", "--days", str(days), "--json"]
     for g in goc:
         cmd += ["--root", g]
-    for e in so_dang(tram):
+    for e in so_dang(tram, rejected):
         cmd += ["--evidence", e]
     if not dry:
         cmd += ["--move-to", str(dich)]
@@ -210,12 +222,30 @@ def thu_muc_log(tram: Path, giong: Path | None) -> list[Path]:
 
 # ── việc chính ─────────────────────────────────────────────────────────────────
 
+def _tram_da_xac_minh(path, label, var, prefix, rejected: set[Path]) -> Path | None:
+    if path is None:
+        _in(f"CLEANUP_SKIP label={label} reason=no-station var={var}")
+        return None
+    try:
+        doc = json.loads((path / "station.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        doc = {}
+    creator = doc.get("created_by") if isinstance(doc, dict) else None
+    if isinstance(creator, str) and creator.startswith(prefix):
+        return path
+    rejected.add(path.resolve())
+    _in(f"CLEANUP_SKIP label={label} reason=unverified-station")
+    return None
+
+
 def lam(a) -> dict:
     tram, nguon = SP.resolve_station(a.station)
     if not tram.is_dir():
         raise SC.StationMissing(f"chưa có trạm marketing {tram} (nguồn: {nguon}). "
                                 + SC.GOI_Y_DU_LIEU_CU)
-    giong, video = SP.voice_station(), SP.video_station()
+    rejected: set[Path] = set()
+    giong = _tram_da_xac_minh(SP.voice_station(), "giong", "VOICE_STATION", "voice-studio", rejected)
+    video = _tram_da_xac_minh(SP.video_station(), "video", "VIDEO_STATION", "video-studio", rejected)
     hom_nay = _dt.date.today()
     rac = tram / TRASH
     dich = rac / hom_nay.isoformat()
@@ -224,18 +254,15 @@ def lam(a) -> dict:
     SC.log(f"[dọn] {'XEM TRƯỚC (dry-run) — không chạm gì' if dry else 'chạy thật'} · trạm {tram}")
     do: list[str] = []
     ma_prune = 0
-    # Trạm chưa phân giải được = phần đó KHÔNG được quét/xoay/đo — nói ra, đừng ✅ im lặng.
-    for nhan, p, bien in (("giong", giong, "VOICE_STATION"), ("video", video, "VIDEO_STATION")):
-        if p is None or not Path(p).is_dir():
-            SC.log(f"[dọn] BỎ QUA trạm {nhan}: chưa phân giải được ({bien}) — không quét, không đo")
-            _in(f"CLEANUP_SKIP label={nhan} reason=no-station var={bien}")
-
     # 1 — mỗi bước bọc riêng: ngoại lệ ở bước này không được chặn các bước sau
     doi_f = doi_b = giu_f = 0
     kq: dict = {}
     try:
-        ma_prune, kq = doi_media(tram, goc_quet(tram, giong, video), dich, a.days, dry,
-                                 None if dry else ke_khai)
+        goc = goc_quet(tram, giong, video, rejected)
+        if not dry and _overlaps_rejected(dich, rejected):
+            goc = []
+        ma_prune, kq = doi_media(tram, goc, dich, a.days, dry, None if dry else ke_khai,
+                                 rejected=rejected)
     except Exception as e:  # noqa: BLE001
         ma_prune = SC.ENGINE_ERROR
         SC.log(f"[dọn] 1. lỗi: {e.__class__.__name__}: {e}")
@@ -262,8 +289,9 @@ def lam(a) -> dict:
     # 2
     xoa_rac: list = []
     try:
-        xoa_rac, loi_rac = do_rac(rac, a.trash_days, hom_nay, dry)
-        do += loi_rac
+        if not _overlaps_rejected(rac, rejected):
+            xoa_rac, loi_rac = do_rac(rac, a.trash_days, hom_nay, dry)
+            do += loi_rac
     except OSError as e:
         do.append(f"đổ thùng rác: {e}")
     for d, b in xoa_rac:
@@ -275,7 +303,8 @@ def lam(a) -> dict:
     xoa_log: list = []
     cat_log: list = []
     try:
-        xoa_log, cat_log, loi_log = xoay_log(thu_muc_log(tram, giong), a.log_days, a.log_max_mb,
+        log_dirs = [p for p in thu_muc_log(tram, giong) if not _overlaps_rejected(p, rejected)]
+        xoa_log, cat_log, loi_log = xoay_log(log_dirs, a.log_days, a.log_max_mb,
                                              _dt.datetime.now().timestamp(), dry)
         do += loi_log
     except OSError as e:
@@ -291,7 +320,9 @@ def lam(a) -> dict:
     co = {}
     for nhan, p in (("marketing", tram), ("giong", giong), ("video", video), ("trash", rac)):
         if p is not None and Path(p).is_dir():
-            b = co_thu_muc(Path(p)) if nhan != "marketing" else co_thu_muc(tram) - co_thu_muc(rac)
+            b = co_thu_muc(Path(p), rejected)
+            if nhan == "marketing":
+                b -= co_thu_muc(rac, rejected)
             co[nhan] = b
             _in(f"CLEANUP_SIZE label={nhan} bytes={b} path={p}")
     SC.log("[dọn] 4. dung lượng: " + " · ".join(f"{k} {_mb(v)}" for k, v in co.items()))

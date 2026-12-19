@@ -29,6 +29,7 @@ import json, os, sys
 goc = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 don = json.load(open(os.path.join(goc, "dat-hang.json"), encoding="utf-8"))
 json.dump(sys.argv[1:], open(os.path.join(goc, "argv.json"), "w", encoding="utf-8"))
+json.dump(os.environ.get("VOICE_STATION"), open(os.path.join(goc, "station-path.json"), "w"))
 sys.stderr.write("[gia] log cho nguoi doc\\n")
 for dong in don.get("rac", []):
     sys.stdout.write(dong + "\\n")
@@ -92,6 +93,25 @@ def test_speak_ma_0_tra_dict_va_gui_dung_argv(tram, tmp_path):
     for co, gia in (("--text", "Xin chào"), ("--profile", "mau")):
         assert argv[argv.index(co) + 1] == gia
     assert argv[argv.index("--out") + 1] == str(tmp_path / "a.wav")
+
+
+@pytest.mark.parametrize("command", ["speak", "profiles"])
+def test_cli_giong_nhan_tram_da_phan_giai(tram, monkeypatch, tmp_path, command):
+    monkeypatch.delenv("VOICE_STATION")
+    monkeypatch.setenv("OMNIVOICE_DIR", str(tram.station / "omnivoice"))
+    if command == "speak":
+        V.speak(text="x", out=str(tmp_path / "out.wav"), timeout=10)
+    else:
+        tram.dat(ra={"profiles": ["test"]})
+        assert V.profile_names() == {"test"}
+    assert json.loads((tram.pkg_dir / "station-path.json").read_text()) == str(tram.station)
+
+
+def test_speak_co_python_van_dung_khi_khong_phan_giai_duoc_tram(tram, monkeypatch, tmp_path):
+    monkeypatch.setenv("VOICE_STATION", "relative/station")
+    with pytest.raises(V.SP.StudioPathsError, match="VOICE_STATION"):
+        V.speak(text="x", out=str(tmp_path / "out.wav"), timeout=10)
+    assert not (tram.pkg_dir / "argv.json").exists()
 
 
 def test_tham_so_tuy_chon_chi_di_ra_khi_duoc_khai(tram, tmp_path):

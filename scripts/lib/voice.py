@@ -52,8 +52,8 @@ HUONG_DAN = (
     "     INSTALL.md của repo đó (hoặc cài chung venv của agent-video-studio)\n"
     "  2. <python của venv đó> -m voice_studio init --yes   (máy có OPCOS_ROOT hoặc OPCOS_WORKSPACES\n"
     "     dùng đường từ ws-resolve station agent-voice-studio, còn lại dùng <repo giọng>/workspaces/)\n"
-    "  3. xong — repo này tự nhận repo anh em cùng thư mục cha, trạm workspaces/ và .venv\n"
-    "     của nó. Trạm/venv ở chỗ khác thì khai VOICE_STATION=<trạm>, OMNIVOICE_PY=<python>\n"
+    "  3. repo này tìm trạm qua OpcOS (OPCOS_ROOT hoặc OPCOS_WORKSPACES), rồi tới repo anh em.\n"
+    "     Có thể khai VOICE_STATION=<trạm>, OMNIVOICE_PY=<python> để chọn đường tường minh\n"
     "     trong <repo>/.env (embedded) hoặc biến môi trường.\n"
     "Hướng dẫn đầy đủ: skills/voice-routing/references/install-omnivoice.md của repo đó."
 )
@@ -172,8 +172,12 @@ def list_profiles(goc: Path | None = None, timeout=120) -> list[dict] | None:
     default, voice_dir}]`. Trả danh sách dict (đã chuẩn hoá `name` về NFC), hoặc None khi không hỏi
     được: lệnh chưa có / trạm chưa sẵn / python hỏng — người gọi tự lùi và nói ra."""
     try:
+        goc = goc or station()
         argv = [python_exe(goc), "-m", MODULE, "profiles", "list", "--json"]
-        data = SC.call(argv, prog=f"{PROG} profiles list", timeout=timeout)
+        data = SC.call(argv, prog=f"{PROG} profiles list", timeout=timeout,
+                       env=dict(os.environ, VOICE_STATION=str(goc)))
+    except SP.StudioPathsError:
+        raise
     except SC.StudioError:
         return None
     ds = data.get("profiles")
@@ -196,6 +200,8 @@ def inventory(goc: Path | None = None) -> tuple[set[str] | None, str, Path | Non
         return {d["name"] for d in ds}, "cli", None
     try:
         kho = voices_dir(goc)
+    except SP.StudioPathsError:
+        raise
     except SC.StudioError:
         return None, "không", None
     if not kho.is_dir():
@@ -236,7 +242,8 @@ def speak(text: str | None = None, *, file: str | None = None, out: str,
     if not (out or "").strip():
         raise SC.ContractError("speak: thiếu `out` (đường file audio ra)")
 
-    argv = [python_exe(), "-m", MODULE, "speak", "--out", str(out)]
+    goc = station()
+    argv = [python_exe(goc), "-m", MODULE, "speak", "--out", str(out)]
     argv += ["--file", str(file)] if file else ["--text", text]
     for co, gia in (("--profile", profile), ("--lang", lang),
                     ("--speed", speed), ("--seed", seed)):
@@ -245,7 +252,8 @@ def speak(text: str | None = None, *, file: str | None = None, out: str,
     if normalize:
         argv.append("--normalize")
     argv.append("--json")
-    return SC.call(argv, prog=f"{PROG} speak", timeout=timeout)
+    return SC.call(argv, prog=f"{PROG} speak", timeout=timeout,
+                   env=dict(os.environ, VOICE_STATION=str(goc)))
 
 
 # ── ngoại lệ in-process ──────────────────────────────────────────────────────────────

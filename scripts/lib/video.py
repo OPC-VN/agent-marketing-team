@@ -43,8 +43,8 @@ HUONG_DAN = (
     "     (cùng venv với trạm giọng — xem docs/INSTALL.md của repo đó)\n"
     "  3. <python đó> -m video_studio init --yes   (máy có OPCOS_ROOT hoặc OPCOS_WORKSPACES dùng\n"
     "     đường từ ws-resolve station agent-video-studio, còn lại dùng <repo video>/workspaces/)\n"
-    "  4. xong — repo này tự nhận repo anh em cùng thư mục cha và trạm workspaces/ của nó.\n"
-    "     Trạm ở chỗ khác thì khai VIDEO_STATION=<trạm> trong <repo>/.env (embedded) hoặc\n"
+    "  4. repo này tìm trạm qua OpcOS (OPCOS_ROOT hoặc OPCOS_WORKSPACES), rồi tới repo anh em.\n"
+    "     Có thể chọn đường tường minh bằng VIDEO_STATION=<trạm> trong <repo>/.env (embedded) hoặc\n"
     "     biến môi trường.\n"
     "Cần thêm: Node ≥ 22 (npx), ffmpeg + ffprobe. `video-studio doctor` liệt kê đủ."
 )
@@ -106,14 +106,16 @@ def render(project: str, spec_path: str, out_dir: str, *, brand: str | None = No
     if brand and not Path(brand).is_file():
         raise SC.ContractError(f"render: không thấy file brand {brand!r}")
 
-    argv = [python_exe(), "-m", MODULE, "render", "--project", str(project),
+    goc = station()
+    argv = [python_exe(goc), "-m", MODULE, "render", "--project", str(project),
             "--input", str(spec_path), "--out", str(out_dir)]
     if brand:
         argv += ["--brand", str(brand)]
     if voice_profile:
         argv += ["--voice-profile", str(voice_profile)]
     argv.append("--json")
-    return SC.call(argv, prog=f"{PROG} render", timeout=timeout)
+    return SC.call(argv, prog=f"{PROG} render", timeout=timeout,
+                   env=dict(os.environ, VIDEO_STATION=str(goc)))
 
 
 def hyperframes_version(goc: Path | None = None) -> str | None:

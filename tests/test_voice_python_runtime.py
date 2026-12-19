@@ -320,27 +320,30 @@ def test_doctor_in_nguon_bien_omnivoice_py(may):
     assert dong and "OMNIVOICE_PY" in dong[0], kq
 
 
-# ── install_launchd: đường chờ ───────────────────────────────────────────────────────
+# ── install_launchd: môi trường có khai và phân giải lúc chạy ─────────────────────────
 
-def test_launchd_duong_cho_duoi_R(may):
-    import install_launchd as IL
-    r = may["tmp"] / "R-cho"                                  # chưa cài venv
-    may["mp"].setenv("OPCOS_RUNTIME", str(r))
-    got = Path(IL._omnivoice_py(may["tram"]))
-    assert _cung(got.parent.parent, r / "venvs" / REPO_KEY / "omnivoice")
-    assert got.parent.name == CON and got.name == "python"
-
-
-def test_launchd_khong_R_thi_duong_cho_cu(may):
-    import install_launchd as IL
-    got = Path(IL._omnivoice_py(may["tram"]))
-    assert _cung(got.parent.parent, may["tram"] / "omnivoice" / ".venv")
-
-
-def test_launchd_phan_giai_duoc_thi_dung_python_exe(may):
+def test_launchd_khong_ghim_python_tu_runtime(may):
     import install_launchd as IL
     r = _R(may)
-    assert _cung(IL._omnivoice_py(may["tram"]), _py_R(r))
+    bang, _ = IL.cho_trong(may["tmp"])
+    assert bang["__OMNIVOICE_PY__"] == ""
+    assert _cung(V.python_exe(may["tram"]), _py_R(r))
+
+
+def test_launchd_khong_ghim_python_trong_tram(may):
+    import install_launchd as IL
+    py = _venv(may["tram"] / "omnivoice" / ".venv")
+    bang, _ = IL.cho_trong(may["tmp"])
+    assert bang["__OMNIVOICE_PY__"] == ""
+    assert _cung(V.python_exe(may["tram"]), py)
+
+
+def test_launchd_giu_python_khai_tuong_minh(may):
+    import install_launchd as IL
+    _R(may)
+    may["mp"].setenv("OMNIVOICE_PY", sys.executable)
+    bang, _ = IL.cho_trong(may["tmp"])
+    assert _cung(bang["__OMNIVOICE_PY__"], sys.executable)
 
 
 # ── bộ cài chỉ IN hướng dẫn ──────────────────────────────────────────────────────────

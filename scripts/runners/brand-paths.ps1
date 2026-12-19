@@ -10,12 +10,11 @@
 #   · `<trạm>/engine/`           — bản cũ còn trên máy chưa dọn; vẫn chạy đúng (nhánh đi lên
 #                                  từ thư mục engine tới `CHANNELS.md`).
 #
-# THỨ TỰ PHÂN GIẢI (mọi đường, mọi OS) — một luật, không ngoại lệ:
-#   biến môi trường (Windows: thêm registry User) → `<repo>/.env` (chỉ chế độ embedded)
-#   → repo anh em cùng thư mục cha, nhận bằng NỘI DUNG (`pyproject.toml: name`)
-#   → hết. KHÔNG có nấc "đường cũ trong thư mục nhà": không thấy thì trạm NÉM, hai trạm
-#     năng lực trả $null — đoán một thư mục trong nhà là tạo ra một trạm thứ hai.
+# Chuẩn bị biến môi trường (Windows: thêm registry User) và `<repo>/.env` (chỉ embedded).
+# Kho kênh đi qua station_target.py; trạm giọng/video đi qua studio_paths.py.
 # Tên thư mục chứa repo (`Code`, `Repo`, gì cũng được) không bao giờ là một giả định.
+
+param([switch]$DeferStationPaths)
 
 # ── Phân giải đường, KHÔNG chạm đĩa trừ khi nói rõ ───────────────────────────
 
@@ -109,17 +108,17 @@ function Get-RepoDotEnv {
 function Get-EnvVar {
   <#
     Đọc một biến cấu hình. Thứ tự: tiến trình -> (Windows) REGISTRY phạm vi User
-    -> `<repo>/.env` (chỉ embedded).
+    -> `<repo>/.env` (chỉ embedded, trừ khi gọi với -NoDotEnv).
 
     Vì sao có nấc registry: biến được `setx` ở phạm vi User; tiến trình khởi động TRƯỚC lần
     `setx` đó không có biến, và khi đó mọi nấc sau sẽ lặng lẽ rơi xuống đường lùi.
     macOS: không có registry; biến đến từ plist launchd hoặc `<repo>/.env`.
     Đây là chỗ DUY NHẤT được đọc registry — cổng `test_runners_portable` giữ điều đó.
   #>
-  param([Parameter(Mandatory)][string]$Name)
+  param([Parameter(Mandatory)][string]$Name, [switch]$NoDotEnv)
   $v = [Environment]::GetEnvironmentVariable($Name)
   if (-not $v -and $env:OS -eq 'Windows_NT') { $v = [Environment]::GetEnvironmentVariable($Name, 'User') }
-  if (-not $v) {
+  if (-not $v -and -not $NoDotEnv) {
     $e = Get-RepoDotEnv
     if ($e.ContainsKey($Name)) { $v = [string]$e[$Name] }
   }
@@ -183,31 +182,6 @@ function Test-TenNhung {
   return ($n -ceq 'workspace' -or $n -ceq 'workspaces')
 }
 
-function Find-SiblingStation {
-  <#
-    Trạm của một repo ANH EM nằm cùng thư mục cha với repo này — nhận bằng NỘI DUNG
-    (`pyproject.toml` có `name = "<Package>"`), không bằng tên thư mục. Trạm của nó:
-    `studio.local.json: station_path` -> `<repo anh em>/workspaces` -> `<repo anh em>/workspace`
-    (bố cục cũ). Không thấy -> $null.
-    BẢN SONG SINH của `studio_paths.repo_anh_em` + `tram_cua_repo` (PS không gọi được Python
-    mà không tốn một tiến trình); cổng `test_runner_brand_paths.py` so hai bản trên cùng cây giả.
-  #>
-  param([Parameter(Mandatory)][string]$Package)
-  $d = Find-SiblingRepo $Package
-  if (-not $d) { return $null }
-  $lc = Read-JsonFile (Join-Path $d 'studio.local.json')
-  if ($lc -and $lc.station_path -and -not (Test-TenNhung $lc.station_path $lc)) {
-    $q = Resolve-Home ([string]$lc.station_path)
-    if (-not [System.IO.Path]::IsPathRooted($q)) { $q = Join-Path $d $q }
-    if (Test-Path -LiteralPath $q -PathType Container) { return [System.IO.Path]::GetFullPath($q) }
-    return $null
-  }
-  foreach ($q in @((Join-Path $d 'workspaces'), (Join-Path $d 'workspace'))) {
-    if (Test-Path -LiteralPath $q -PathType Container) { return [System.IO.Path]::GetFullPath($q) }
-  }
-  return $null
-}
-
 function Get-StationRoot {
   # C?ng b? ch?n v?i run.ps1. Config tr? v?o chi?n d?ch v? ???c ki?m c?ng kho.
   $py = Find-Python -Repo $script:RepoRoot -RuntimeRoot (Get-OpcosRuntimeRoot)
@@ -258,38 +232,62 @@ function Get-StationRoot {
   return $location.store
 }
 
-function Get-VoiceStation {
-  <#
-    Gốc trạm giọng. Thứ tự: VOICE_STATION -> thư mục CHA của OMNIVOICE_DIR (tên cũ, trỏ
-    engine) -> `studio.local.json: voice_station` -> repo anh em `agent-voice-studio`
-    -> $null (không dò thư mục cũ trong thư mục nhà).
-
-    Hàm này chỉ GHÉP đường; phần fail-closed nằm ở `Find-OmniVoicePython`, nơi thực sự cần
-    một trình thông dịch chạy được.
-  #>
-  $v = Get-EnvVar 'VOICE_STATION'
-  if ($v) { return (Resolve-Home $v) }
-  $v = Get-EnvVar 'OMNIVOICE_DIR'
-  if ($v) { return (Split-Path (Resolve-Home $v) -Parent) }
-  $lc = Get-StudioLocal
-  if ($lc -and $lc.voice_station) { return (Resolve-Home ([string]$lc.voice_station)) }
-  $v = Find-SiblingStation 'agent-voice-studio'
-  if ($v) { return $v }
-  return $null
+function Test-AbsoluteStationPath {
+  param([string]$Path)
+  if ([System.IO.Path]::DirectorySeparatorChar -eq '\') {
+    return ($Path -match '^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)')
+  }
+  return $Path.StartsWith('/')
 }
 
-function Get-VideoStation {
-  # Gốc trạm video: VIDEO_STATION -> VIDEO_ROOT (tên cũ) -> `studio.local.json: video_station`
-  # -> repo anh em `agent-video-studio` -> $null (không dò thư mục cũ trong thư mục nhà).
-  $v = Get-EnvVar 'VIDEO_STATION'
-  if ($v) { return (Resolve-Home $v) }
-  $v = Get-EnvVar 'VIDEO_ROOT'
-  if ($v) { return (Resolve-Home $v) }
-  $lc = Get-StudioLocal
-  if ($lc -and $lc.video_station) { return (Resolve-Home ([string]$lc.video_station)) }
-  $v = Find-SiblingStation 'agent-video-studio'
-  if ($v) { return $v }
-  return $null
+function Get-DeclaredExternalStationValues {
+  return @{
+    VOICE_STATION = Get-EnvVar 'VOICE_STATION'
+    OMNIVOICE_DIR = Get-EnvVar 'OMNIVOICE_DIR'
+    VIDEO_STATION = Get-EnvVar 'VIDEO_STATION'
+    VIDEO_ROOT = Get-EnvVar 'VIDEO_ROOT'
+  }
+}
+
+function Get-ExternalStations {
+  param([hashtable]$Values)
+  if (-not $script:RepoRoot) {
+    # Bản runner cũ chép vào trạm chỉ có các biến khai tại chỗ.
+    $legacy = @{ voice = $null; video = $null }
+    foreach ($kind in @('voice', 'video')) {
+      $names = if ($kind -eq 'voice') { @('VOICE_STATION', 'OMNIVOICE_DIR') } else { @('VIDEO_STATION', 'VIDEO_ROOT') }
+      foreach ($name in $names) {
+        $raw = ([string]$values[$name]).Trim()
+        if (-not $raw) { continue }
+        $path = Resolve-Home $raw
+        if (-not (Test-AbsoluteStationPath $path)) { throw "$name phai la duong tuyet doi." }
+        $path = [System.IO.Path]::GetFullPath($path)
+        $legacy[$kind] = if ($name -eq 'OMNIVOICE_DIR') { Split-Path $path -Parent } else { $path }
+        break
+      }
+      if (-not $legacy[$kind] -and ($env:OPCOS_ROOT -or $env:OPCOS_WORKSPACES)) {
+        throw "Khong the phan giai tram $kind qua OpcOS: dat MARKETING_STUDIO_HOME toi repo."
+      }
+    }
+    return [pscustomobject]$legacy
+  }
+  $resolver = Join-Path $script:RepoRoot 'scripts/lib/studio_paths.py'
+  if (-not (Test-Path -LiteralPath $resolver -PathType Leaf)) {
+    throw 'Thieu scripts/lib/studio_paths.py. Dat MARKETING_STUDIO_HOME toi repo day du.'
+  }
+  $python = Find-Python -Repo $script:RepoRoot -RuntimeRoot (Get-OpcosRuntimeRoot)
+  if (-not $python) { throw 'Can Python 3.10+ de phan giai tram giong/video.' }
+  $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+  $ErrorActionPreference = 'Continue'
+  $result = @($values | ConvertTo-Json -Compress | & $python -B $resolver --external-stations $script:RepoRoot 2>&1)
+  if ($LASTEXITCODE -ne 0) { throw ("studio_paths.py: " + ($result -join ' ')) }
+  $stations = ($result -join "`n") | ConvertFrom-Json -ErrorAction Stop
+  foreach ($path in @($stations.voice, $stations.video)) {
+    if ($path -and -not (Test-AbsoluteStationPath $path)) {
+      throw 'studio_paths.py phai tra duong tram tuyet doi.'
+    }
+  }
+  return $stations
 }
 
 function Get-BgmDir {
@@ -497,7 +495,7 @@ function Find-OmniVoicePython {
     đây là kiểu hỏng đắt nhất — pipeline chạy tiếp 10 phút rồi chết ở `import torch`.
   #>
   param([string]$VoiceStation)
-  if (-not $VoiceStation) { $VoiceStation = Get-VoiceStation }
+  if (-not $VoiceStation) { $VoiceStation = $script:VoiceStation }
   $thu = @()
   $bien = Get-EnvVar 'OMNIVOICE_PY'
   if ($bien) { $thu += (Resolve-Home $bien) }
@@ -672,14 +670,55 @@ function Get-GitAuthorArgs {
 # `<trạm>/engine`. PowerShell không phân biệt hoa thường: runner đặt `$engine = $PSScriptRoot`
 # rồi dot-source file này, nên gán `$script:Engine` ở đây là GHI ĐÈ biến của runner. Trỏ nó
 # về trạm thì bản runner trong repo sẽ âm thầm gọi script của bản cũ trong trạm.
-$script:Station      = Get-StationRoot
 $script:Engine       = $script:EngineDir
-$script:VoiceStation = Get-VoiceStation
-$script:VideoStation = Get-VideoStation
-# Đẩy HAI trạm đã phân giải xuống mọi tiến trình con (`video-studio`, `voice-studio`,
-# bộ dựng bản tin): runner và Python phải phân giải trạm MỘT kiểu.
-if ($script:VoiceStation) { $env:VOICE_STATION = $script:VoiceStation }
-if ($script:VideoStation) { $env:VIDEO_STATION = $script:VideoStation }
+# Chụp khai báo trước khi phân giải. Lịch chỉ lưu bản chụp này.
+$script:DeclaredExternalStations = Get-DeclaredExternalStationValues
+if (-not $DeferStationPaths) {
+  $script:Station      = Get-StationRoot
+  $externalStations = Get-ExternalStations -Values $script:DeclaredExternalStations
+  $script:VoiceStation = $externalStations.voice
+  $script:VideoStation = $externalStations.video
+  # Ghi nguồn của hai biến chuẩn theo đúng giá trị sẽ chuyển cho tiến trình con.
+  # Đường suy ra từ tên biến cũ cũng chỉ là giá trị dẫn xuất của biến chuẩn.
+  $previousAutoStations = $null
+  $autoStationMarker = $env:MARKETING_AUTO_STATIONS
+  # PowerShell 5.1 có thể đọc biến rỗng kế thừa thành $null qua $env:.
+  $hasAutoStationMarker = $null -ne $autoStationMarker -or (
+    [IO.Path]::DirectorySeparatorChar -eq '\' -and
+    [Environment]::GetEnvironmentVariables().Keys -contains 'MARKETING_AUTO_STATIONS'
+  )
+  $canUpdateAutoStations = $true
+  if ($hasAutoStationMarker) {
+    try {
+      $previousAutoStations = $autoStationMarker | ConvertFrom-Json -ErrorAction Stop
+      # PowerShell có thể lấy phần tử duy nhất của mảng làm kết quả.
+      if ($autoStationMarker -notmatch '^\s*\{' -or $previousAutoStations -isnot [pscustomobject]) {
+        throw 'Expected a JSON object.'
+      }
+    } catch {
+      $canUpdateAutoStations = $false
+      Write-Warning 'MARKETING_AUTO_STATIONS khong phai JSON object hop le. Giu nguyen dau cu de lich phat hien.' -WarningAction Continue
+    }
+  }
+  if ($canUpdateAutoStations) {
+    $autoStations = @{}
+    $resolvedStations = @{ VOICE_STATION = $script:VoiceStation; VIDEO_STATION = $script:VideoStation }
+    foreach ($name in $resolvedStations.Keys) {
+      $current = [Environment]::GetEnvironmentVariable($name)
+      $wasAuto = $current -and [string]::Equals($current, $previousAutoStations.$name, [StringComparison]::Ordinal)
+      $declaredValue = ([string]$script:DeclaredExternalStations[$name]).Trim()
+      if ($resolvedStations[$name] -and ($wasAuto -or -not $declaredValue)) {
+        $autoStations[$name] = $resolvedStations[$name]
+      }
+    }
+  }
+  # Tiến trình con dùng đúng trạm đã phân giải ở đây.
+  if ($script:VoiceStation) { $env:VOICE_STATION = $script:VoiceStation }
+  if ($script:VideoStation) { $env:VIDEO_STATION = $script:VideoStation }
+  if ($canUpdateAutoStations) {
+    $env:MARKETING_AUTO_STATIONS = if ($autoStations.Count) { $autoStations | ConvertTo-Json -Compress }
+  }
+}
 
 function Get-BrandDir {
   param([Parameter(Mandatory)][string]$Brand, [string]$Config = '')

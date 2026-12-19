@@ -140,11 +140,12 @@ def test_runner_truyen_thieu_Config_tu_sinh_tu_campaign_md_hoac_dung():
 
 # ── 4. voice.list_profiles / inventory ───────────────────────────────────────────────────
 
-def test_list_profiles_doc_dong_json_cuoi(monkeypatch):
+def test_list_profiles_doc_dong_json_cuoi(monkeypatch, tmp_path):
     payload = {"ok": True, "profiles": [
         {"name": unicodedata.normalize("NFD", "Giọng-A"), "kind": "tone", "markers": ["vui"],
          "default": True, "voice_dir": "x"}, "giong-b"]}
     monkeypatch.setattr(VOICE, "python_exe", lambda *a, **k: "/py")
+    monkeypatch.setattr(VOICE, "station", lambda: tmp_path)
     monkeypatch.setattr(SC, "call", lambda argv, **k: payload)
     ds = VOICE.list_profiles()
     assert [d["name"] for d in ds] == [unicodedata.normalize("NFC", "Giọng-A"), "giong-b"]
@@ -158,6 +159,7 @@ def test_lenh_chua_co_thi_lui_kho_cu_va_noi_ra(tmp_path, monkeypatch, capsys):
     (kho / "giong-cu.wav").write_bytes(b"x")
     (kho / "_archive.wav").write_bytes(b"x")
     monkeypatch.setattr(VOICE, "python_exe", lambda *a, **k: "/py")
+    monkeypatch.setattr(VOICE, "station", lambda: tmp_path)
 
     def hong(argv, **k):
         raise SC.ContractError("profiles: lệnh lạ")

@@ -13,15 +13,14 @@ trạm marketing; mọi thứ HÌNH (nền, logo, lửa tiêu đề, font) ở t
                       thư mục chứa `truyen-state.json`, truyền qua env TRUYEN_CAMPAIGN_DIR).
                       Chạy tay không có chiến dịch ⇒ cây cũ `<trạm giọng>/omnivoice/truyen-out`
                       nếu còn, không thì `<trạm giọng>/out/truyen` — kèm cảnh báo.
-    voice_station()   gốc trạm giọng: VOICE_STATION → (tên cũ) thư mục CHA của OMNIVOICE_DIR →
-                      `studio_paths.voice_station()` → DỪNG, nêu tên biến.
-    video_station()   gốc trạm video: VIDEO_STATION → VIDEO_ROOT → studio_paths → "".
+    voice_station()   gốc trạm giọng, dùng `studio_paths.voice_station()`; vắng thì dừng.
+    video_station()   gốc trạm video, dùng `studio_paths.video_station()`; vắng thì trả "".
     media_file()      nhạc/intro/outro: `<trạm giọng>/music/channels/<kênh>/` ; hình/logo/lửa:
                       `<trạm video>/assets/channels/<kênh>/` (`shared/…` → `assets/shared/…`);
                       tên khai ở `channel.yml: media`. Chưa dời trạm (TK5) ⇒ lùi về
                       `<trạm giọng>/omnivoice/assets/<tên cũ>` + cảnh báo.
-    engine_dir()      [LEGACY — chỉ để đọc cây cũ] OMNIVOICE_DIR → <VOICE_STATION>/omnivoice →
-                      ... → DỪNG. Không còn script nào BẮT BUỘC nó.
+    engine_dir()      [LEGACY — chỉ để đọc cây cũ] engine đã khai trong trạm giọng,
+                      hoặc `<trạm giọng>/omnivoice`.
     venv_python()     python của venv torch: OMNIVOICE_PY → <engine>/.venv/{Scripts,bin}/python*
                       → `station.json: venv` của trạm giọng → runtime của OpcOS → `.venv` của repo
                       anh em `agent-video-studio` rồi `agent-voice-studio` → chính interpreter
@@ -55,7 +54,7 @@ _LIB = os.path.join(os.path.dirname(os.path.dirname(HERE)), "lib")
 
 
 def _sp(*, required=False):
-    """Nạp thư viện repo. Bộ chọn engine xuất bản bắt buộc có bộ kiểm."""
+    """Nạp thư viện repo để chọn trạm và kiểm đích của engine xuất bản."""
     lib = _LIB
     if required and not os.path.isfile(os.path.join(lib, "studio_paths.py")):
         repo = os.environ.get("MARKETING_STUDIO_HOME")
@@ -111,25 +110,10 @@ def token_truyen(env=None, registry=True):
 
 
 def engine_dir(env=None, registry=True, sp=None):
-    eng = getenv("OMNIVOICE_DIR", env, registry)
-    if eng:
-        return _expand(eng)
-    st = getenv("VOICE_STATION", env, registry)
-    if st:
-        return os.path.join(_expand(st), "omnivoice")
-    # Tầng repo: studio.local.json / repo anh em `agent-voice-studio` cùng thư mục cha. Chỉ
-    # khi người gọi dùng môi trường THẬT — test truyền `env` giả thì không được rò ra máy thật.
-    SP = sp if sp is not None else (_sp() if env is None else None)
-    if SP is not None:
-        try:
-            goc = SP.voice_station()
-        except Exception:  # noqa: BLE001
-            goc = None
-        if goc:
-            return os.path.join(str(goc), "omnivoice")
-    raise SystemExit("truyen_paths: không biết trạm giọng ở đâu — đặt VOICE_STATION (gốc trạm "
-                     "giọng, vd <repo agent-voice-studio>/workspaces) hoặc OMNIVOICE_DIR (thư mục "
-                     "engine của trạm đó), ở biến môi trường hoặc <repo>/.env (embedded).")
+    goc = _station("engine", env, registry, sp)
+    if goc is not None:
+        return str(goc)
+    raise SystemExit(_THIEU_TRAM_GIONG)
 
 
 def _warn(msg):
@@ -143,6 +127,8 @@ CHANNEL_ID = "nghe-tien-truyen"          # tên thư mục kênh trong trạm ma
 ENV_CAMPAIGN = "TRUYEN_CAMPAIGN_DIR"     # thư mục chiến dịch (chứa truyen-state.json)
 DEFAULT_VOICE = "giong-tien-hiep"        # profile giọng của kênh; tên cũ có dấu chỉ còn để nhận ra
 _TEN_CU_GIONG_MAC_DINH = ("giọng tiên hiệp", "giong tien hiep", DEFAULT_VOICE)
+_THIEU_TRAM_GIONG = ("truyen_paths: không biết trạm giọng ở đâu — kiểm OPCOS_ROOT/OPCOS_WORKSPACES "
+                    "hoặc đặt VOICE_STATION (gốc trạm) hay OMNIVOICE_DIR (thư mục engine).")
 
 
 def is_default_voice(name):
@@ -152,41 +138,28 @@ def is_default_voice(name):
 
 
 def voice_station(env=None, registry=True, sp=None):
-    """Gốc TRẠM GIỌNG: VOICE_STATION → (tên cũ) thư mục CHA của OMNIVOICE_DIR → studio_paths →
-    DỪNG. Không có phép ghép `omnivoice` nào ở đây."""
-    st = getenv("VOICE_STATION", env, registry)
-    if st:
-        return _expand(st)
-    cu = getenv("OMNIVOICE_DIR", env, registry)
-    if cu:
-        return os.path.dirname(_expand(cu))      # tên cũ trỏ ENGINE; trạm = thư mục cha
-    SP = sp if sp is not None else (_sp() if env is None else None)
-    if SP is not None:
-        try:
-            goc = SP.voice_station()
-        except Exception:  # noqa: BLE001
-            goc = None
-        if goc:
-            return str(goc)
-    raise SystemExit("truyen_paths: không biết trạm giọng ở đâu — đặt VOICE_STATION (gốc trạm "
-                     "giọng, vd <repo agent-voice-studio>/workspaces), ở biến môi trường hoặc "
-                     "<repo>/.env (embedded).")
+    """Gốc trạm giọng. Lỗi cấu hình từ bộ phân giải phải đi tới nơi gọi."""
+    goc = _station("voice", env, registry, sp)
+    if goc:
+        return str(goc)
+    raise SystemExit(_THIEU_TRAM_GIONG)
 
 
 def video_station(env=None, registry=True, sp=None):
     """Gốc TRẠM VIDEO, hoặc "" khi chưa biết (nền/logo/lửa sẽ lùi về cây cũ trong trạm giọng)."""
-    st = getenv("VIDEO_STATION", env, registry) or getenv("VIDEO_ROOT", env, registry)
-    if st:
-        return _expand(st)
-    SP = sp if sp is not None else (_sp() if env is None else None)
-    if SP is not None:
-        try:
-            goc = SP.video_station()
-        except Exception:  # noqa: BLE001
-            goc = None
-        if goc:
-            return str(goc)
-    return ""
+    return str(_station("video", env, registry, sp) or "")
+
+
+def _station(kind, env, registry, sp):
+    SP = sp if sp is not None else _sp(required=True)
+    def read(name):
+        value = getenv(name, env, registry)
+        return value or (SP.secret_env(name) if env is None else "")
+
+    if kind == "engine":
+        return SP.voice_engine_dir(env=env, read_env=read)
+    resolve = SP.voice_station if kind == "voice" else SP.video_station
+    return resolve(env=env, read_env=read)
 
 
 def _legacy_engine(env=None, registry=True, sp=None):
@@ -318,6 +291,8 @@ def available_profiles(env=None, registry=True, sp=None):
     try:
         import voice
         return voice.profile_names()
+    except SP.StudioPathsError:
+        raise
     except Exception:  # noqa: BLE001 — danh sách chỉ để lọc pool; hỏng thì tin cấu hình
         return None
 
