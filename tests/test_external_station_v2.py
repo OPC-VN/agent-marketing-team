@@ -191,9 +191,29 @@ def test_weekly_cleanup_tim_python_runtime_khi_path_khong_co_python(shell_statio
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
+@pytest.mark.parametrize("inherited_auto", [False, True])
+def test_weekly_cleanup_dry_run_chon_tram_khai_qua_registry(shell_station, inherited_auto):
+    script, opcos, env = shell_station
+    _install_fake_resolver(opcos)
+    keys = (SP.REPO_GIONG, SP.REPO_VIDEO)
+    declared = [opcos / "plugins" / key / "workspaces" for key in keys]
+    mapped = [opcos / "mapped" / key for key in keys]
+    env.update(OPCOS_ROOT=str(opcos), TEST_USER_VOICE_STATION=str(declared[0]),
+               TEST_USER_VIDEO_STATION=str(declared[1]))
+    if inherited_auto:
+        auto = dict(VOICE_STATION=str(mapped[0]), VIDEO_STATION=str(mapped[1]))
+        env.update(auto, MARKETING_AUTO_STATIONS=json.dumps(auto))
+    run = _run_ps(["-File", str(script), "-DryRun"], script, env)
+    output = run.stdout + run.stderr
+    assert run.returncode == 0 and "CLEANUP_PRUNE mode=dry-run" in output, output
+    assert all(str(path) in output for path in declared), output
+    assert all(str(path) not in output for path in mapped), output
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
 @pytest.mark.parametrize(("root_source", "station_source"), [
     ("flags", "flags"), ("env", "env"), ("env", "registry"), ("flags", "legacy"),
-    ("env", None), (None, "env"),
+    ("env", None), (None, "env"), ("env", "session"),
 ])
 def test_register_tuan_ghim_khai_bao_va_chay_lai_qua_notify_gia(shell_station, root_source, station_source):
     script, opcos, env = shell_station
@@ -213,6 +233,8 @@ def test_register_tuan_ghim_khai_bao_va_chay_lai_qua_notify_gia(shell_station, r
         "$options.OpcosWorkspaces = $env:TEST_WORKSPACES }\n"
         "if ($env:TEST_VOICE) { $options.VoiceStation = $env:TEST_VOICE; "
         "$options.VideoStation = $env:TEST_VIDEO }\n"
+        "if ($env:TEST_SESSION_VOICE) { $env:VOICE_STATION = $env:TEST_SESSION_VOICE; "
+        "$env:VIDEO_STATION = $env:TEST_SESSION_VIDEO }\n"
         "& $Script -Register @options\n"
         "exit $LASTEXITCODE\n"
     )
@@ -235,7 +257,8 @@ def test_register_tuan_ghim_khai_bao_va_chay_lai_qua_notify_gia(shell_station, r
             expected_context.update(VOICE_STATION=voice, VIDEO_STATION=video)
             keys = {"flags": ("TEST_VOICE", "TEST_VIDEO"),
                     "env": ("VOICE_STATION", "VIDEO_STATION"),
-                    "registry": ("TEST_USER_VOICE_STATION", "TEST_USER_VIDEO_STATION")}
+                    "registry": ("TEST_USER_VOICE_STATION", "TEST_USER_VIDEO_STATION"),
+                    "session": ("TEST_SESSION_VOICE", "TEST_SESSION_VIDEO")}
             registration_env.update(zip(keys[station_source], (voice, video)))
     installed = _run_ps(["-File", str(register), str(script)], script, registration_env)
     assert installed.returncode == 0, installed.stdout + installed.stderr
@@ -289,6 +312,55 @@ def test_register_tuan_sau_dry_run_cung_phien_khong_ghim_tram(shell_station):
     token = output.split("-OpcosContext ", 1)[1].split('"', 1)[0]
     assert json.loads(b64decode(token)) == {"OPCOS_ROOT": str(opcos)}
     assert "ENV_CHANGED=" in run.stdout.splitlines(), output
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
+@pytest.mark.parametrize("legacy", [False, True])
+def test_register_tuan_sau_resolve_only_truyen_khong_ghim_tram(shell_station, legacy):
+    script, opcos, env = shell_station
+    _install_fake_resolver(opcos)
+    daily = script.with_name("run-daily-truyen.ps1")
+    shutil.copyfile(ROOT / "scripts/runners" / daily.name, daily)
+    notify = script.with_name("notify fake.ps1")
+    notify.touch()
+    store = script.parents[2] / "workspaces"
+    (store / "CHANNELS.md").write_text("---\nchannels: []\n---\n")
+    campaign = store / "channel" / "campaign"
+    campaign.mkdir(parents=True)
+    (campaign / "truyen-state.json").write_text("{}")
+    config = campaign / "logs" / "config.json"
+    config.parent.mkdir()
+    config.write_text("{}")
+    expected_context = {"OPCOS_ROOT": str(opcos)}
+    env.update(expected_context, NOTIFY_RUN=str(notify))
+    voice = opcos / "mapped" / SP.REPO_GIONG
+    if legacy:
+        voice = opcos / "plugins" / SP.REPO_GIONG / "workspaces"
+        declared = {"OMNIVOICE_DIR": str(voice / "omnivoice"),
+                    "VIDEO_ROOT": str(opcos / "plugins" / SP.REPO_VIDEO / "workspaces")}
+        env.update(declared)
+        expected_context.update(declared)
+    # ResolveOnly phải tìm được Python từ đúng trạm giọng và dừng trước khi gọi nó.
+    voice_python = voice / "omnivoice/.venv/Scripts/python.exe"
+    voice_python.parent.mkdir(parents=True)
+    voice_python.touch()
+
+    run_both = script.with_name("resolve and register.ps1")
+    run_both.write_text(
+        "param($Daily, $Weekly, $Campaign, $Config)\n"
+        "function New-ScheduledTaskAction { param($Execute, $Argument); return $Argument }\n"
+        "function New-ScheduledTaskTrigger {}\nfunction New-ScheduledTaskSettingsSet {}\n"
+        "function Register-ScheduledTask { param($Action); Write-Host $Action }\n"
+        "& $Daily -ResolveOnly -Campaign $Campaign -Config $Config\n"
+        "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+        "& $Weekly -Register\n"
+        "exit $LASTEXITCODE\n"
+    )
+    run = _run_ps(["-File", str(run_both), str(daily), str(script), str(campaign), str(config)], script, env)
+    output = run.stdout + run.stderr
+    assert run.returncode == 0 and "[truyen] ResolveOnly:" in output and "-OpcosContext " in output, output
+    token = run.stdout.split("-OpcosContext ", 1)[1].split('"', 1)[0]
+    assert json.loads(b64decode(token)) == expected_context, output
 
 
 def _plist(repo, monkeypatch):

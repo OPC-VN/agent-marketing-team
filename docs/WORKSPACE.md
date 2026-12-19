@@ -119,10 +119,13 @@ file cấu hình lạc vào repo không được phép cướp trạm.
 trả đường không hợp lệ, lệnh dừng và nêu nguồn lỗi. Bộ khởi tạo chỉ lưu đường trạm
 đã khai tường minh. Các đường đã lưu trong `studio.local.json` vẫn được ưu tiên hơn
 bản đồ. Kiểm hai trường này nếu chuyển sang dùng bản đồ v2.
-Nếu repo nằm trong cây `plugins/` cạnh `system/` và `paths.json` của OpcOS và chưa khai đường trạm, hãy đặt
-`OPCOS_ROOT` hoặc `OPCOS_WORKSPACES`. Thiếu cả hai thì lệnh dừng trước khi dò repo anh em.
+Nếu repo nằm trong cây `plugins/` cạnh `system/operations/lib/ws_resolve.py` của OpcOS và chưa
+khai đường trạm, hãy đặt `OPCOS_ROOT` hoặc `OPCOS_WORKSPACES`. Thiếu cả hai thì lệnh dừng trước
+khi dò repo anh em.
 Khi đăng ký lịch dọn tuần trên Windows, lịch giữ các biến trạm đã khai hoặc đường
-chỉ định bằng `-VoiceStation`, `-VideoStation`. Trạm chưa khai được phân giải lúc chạy.
+chỉ định bằng `-VoiceStation`, `-VideoStation`. Nếu runner đã tự điền biến trạm trong
+cùng phiên, lượt dọn tuần bỏ qua giá trị còn khớp dấu tự điền. Khai báo qua registry
+User vẫn được đọc. Trạm chưa khai được phân giải lúc chạy.
 
 **Bí mật** đi theo thứ tự riêng: biến môi trường → `<repo>/.env` (**chỉ** khi
 `mode = embedded`) → kho secret của máy. Luật ba tầng không đổi — biến và `.env` giữ **đường

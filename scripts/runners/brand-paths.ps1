@@ -678,9 +678,27 @@ if (-not $DeferStationPaths) {
   $externalStations = Get-ExternalStations -Values $script:DeclaredExternalStations
   $script:VoiceStation = $externalStations.voice
   $script:VideoStation = $externalStations.video
+  # Ghi nguồn của hai biến chuẩn theo đúng giá trị sẽ chuyển cho tiến trình con.
+  # Đường suy ra từ tên biến cũ cũng chỉ là giá trị dẫn xuất của biến chuẩn.
+  $previousAutoStations = $null
+  if ($env:MARKETING_AUTO_STATIONS) {
+    try { $previousAutoStations = $env:MARKETING_AUTO_STATIONS | ConvertFrom-Json -ErrorAction Stop }
+    catch { $previousAutoStations = $null }
+  }
+  $autoStations = @{}
+  $resolvedStations = @{ VOICE_STATION = $script:VoiceStation; VIDEO_STATION = $script:VideoStation }
+  foreach ($name in $resolvedStations.Keys) {
+    $current = [Environment]::GetEnvironmentVariable($name)
+    $wasAuto = $current -and [string]::Equals($current, $previousAutoStations.$name, [StringComparison]::Ordinal)
+    $declaredValue = ([string]$script:DeclaredExternalStations[$name]).Trim()
+    if ($resolvedStations[$name] -and ($wasAuto -or -not $declaredValue)) {
+      $autoStations[$name] = $resolvedStations[$name]
+    }
+  }
   # Tiến trình con dùng đúng trạm đã phân giải ở đây.
   if ($script:VoiceStation) { $env:VOICE_STATION = $script:VoiceStation }
   if ($script:VideoStation) { $env:VIDEO_STATION = $script:VideoStation }
+  $env:MARKETING_AUTO_STATIONS = if ($autoStations.Count) { $autoStations | ConvertTo-Json -Compress }
 }
 
 function Get-BrandDir {

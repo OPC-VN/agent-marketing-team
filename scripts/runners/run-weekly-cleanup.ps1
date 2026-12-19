@@ -29,13 +29,28 @@ $rootNames = @('OPCOS_ROOT', 'OPCOS_WORKSPACES')
 $stationNames = @('VOICE_STATION', 'OMNIVOICE_DIR', 'VIDEO_STATION', 'VIDEO_ROOT')
 # Các biến của lượt này chỉ phục vụ script và tiến trình con của nó.
 $previousEnvironment = @{}
-foreach ($name in ($rootNames + $stationNames + @('PYTHONIOENCODING', 'PYTHONUTF8'))) {
+foreach ($name in ($rootNames + $stationNames + @('MARKETING_AUTO_STATIONS', 'PYTHONIOENCODING', 'PYTHONUTF8'))) {
   $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
 try {
   $env:PYTHONIOENCODING = 'utf-8'
   $env:PYTHONUTF8 = '1'
+
+  # Bỏ giá trị tự điền của runner trước khi nạp tham số và chụp khai báo.
+  # Get-EnvVar vẫn đọc registry User khi biến tiến trình đã được bỏ.
+  if ($env:MARKETING_AUTO_STATIONS) {
+    $autoStations = $null
+    try { $autoStations = $env:MARKETING_AUTO_STATIONS | ConvertFrom-Json -ErrorAction Stop }
+    catch { $autoStations = $null }
+    foreach ($name in $stationNames) {
+      $current = $previousEnvironment[$name]
+      if ($current -and [string]::Equals($current, $autoStations.$name, [StringComparison]::Ordinal)) {
+        Set-Item -LiteralPath "env:$name" -Value $null
+      }
+    }
+    $env:MARKETING_AUTO_STATIONS = $null
+  }
 
   if ($OpcosContext) {
     try {
