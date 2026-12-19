@@ -14,6 +14,8 @@
 # Kho kênh đi qua station_target.py; trạm giọng/video đi qua studio_paths.py.
 # Tên thư mục chứa repo (`Code`, `Repo`, gì cũng được) không bao giờ là một giả định.
 
+param([switch]$DeferStationPaths)
+
 # ── Phân giải đường, KHÔNG chạm đĩa trừ khi nói rõ ───────────────────────────
 
 # Thư mục CODE của runner, chốt NGAY lúc dot-source. Ở đây `$PSScriptRoot` chắc chắn là thư
@@ -106,17 +108,17 @@ function Get-RepoDotEnv {
 function Get-EnvVar {
   <#
     Đọc một biến cấu hình. Thứ tự: tiến trình -> (Windows) REGISTRY phạm vi User
-    -> `<repo>/.env` (chỉ embedded).
+    -> `<repo>/.env` (chỉ embedded, trừ khi gọi với -NoDotEnv).
 
     Vì sao có nấc registry: biến được `setx` ở phạm vi User; tiến trình khởi động TRƯỚC lần
     `setx` đó không có biến, và khi đó mọi nấc sau sẽ lặng lẽ rơi xuống đường lùi.
     macOS: không có registry; biến đến từ plist launchd hoặc `<repo>/.env`.
     Đây là chỗ DUY NHẤT được đọc registry — cổng `test_runners_portable` giữ điều đó.
   #>
-  param([Parameter(Mandatory)][string]$Name)
+  param([Parameter(Mandatory)][string]$Name, [switch]$NoDotEnv)
   $v = [Environment]::GetEnvironmentVariable($Name)
   if (-not $v -and $env:OS -eq 'Windows_NT') { $v = [Environment]::GetEnvironmentVariable($Name, 'User') }
-  if (-not $v) {
+  if (-not $v -and -not $NoDotEnv) {
     $e = Get-RepoDotEnv
     if ($e.ContainsKey($Name)) { $v = [string]$e[$Name] }
   }
@@ -664,15 +666,16 @@ function Get-GitAuthorArgs {
 # `<trạm>/engine`. PowerShell không phân biệt hoa thường: runner đặt `$engine = $PSScriptRoot`
 # rồi dot-source file này, nên gán `$script:Engine` ở đây là GHI ĐÈ biến của runner. Trỏ nó
 # về trạm thì bản runner trong repo sẽ âm thầm gọi script của bản cũ trong trạm.
-$script:Station      = Get-StationRoot
 $script:Engine       = $script:EngineDir
-$externalStations = Get-ExternalStations
-$script:VoiceStation = $externalStations.voice
-$script:VideoStation = $externalStations.video
-# Đẩy HAI trạm đã phân giải xuống mọi tiến trình con (`video-studio`, `voice-studio`,
-# bộ dựng bản tin): runner và Python phải phân giải trạm MỘT kiểu.
-if ($script:VoiceStation) { $env:VOICE_STATION = $script:VoiceStation }
-if ($script:VideoStation) { $env:VIDEO_STATION = $script:VideoStation }
+if (-not $DeferStationPaths) {
+  $script:Station      = Get-StationRoot
+  $externalStations = Get-ExternalStations
+  $script:VoiceStation = $externalStations.voice
+  $script:VideoStation = $externalStations.video
+  # Tiến trình con dùng đúng trạm đã phân giải ở đây.
+  if ($script:VoiceStation) { $env:VOICE_STATION = $script:VoiceStation }
+  if ($script:VideoStation) { $env:VIDEO_STATION = $script:VideoStation }
+}
 
 function Get-BrandDir {
   param([Parameter(Mandatory)][string]$Brand, [string]$Config = '')

@@ -231,16 +231,23 @@ def _raises_exit(fn, *a, **kw):
 
 
 def tp1_engine_dir():
+    import studio_paths as SP
+
     tmp = tempfile.mkdtemp(prefix="truyen_home_")
     old = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
     try:
         check(truyen_paths.engine_dir({"OMNIVOICE_DIR": os.path.join(tmp, "e")}, registry=False)
-              == os.path.join(tmp, "e"), "P-T1 OMNIVOICE_DIR thắng")
+              == os.path.join(tmp, "e"), "P-T1 chỉ khai OMNIVOICE_DIR giữ đường engine cũ")
         check(truyen_paths.engine_dir({"VOICE_STATION": tmp}, registry=False)
               == os.path.join(tmp, "omnivoice"), "P-T1 VOICE_STATION -> <trạm>/omnivoice")
-        check(truyen_paths.engine_dir({"OMNIVOICE_DIR": os.path.join(tmp, "e"), "VOICE_STATION": "/x"},
+        with pytest.raises(SP.StudioPathsError, match="VOICE_STATION.*OMNIVOICE_DIR"):
+            truyen_paths.engine_dir({"OMNIVOICE_DIR": os.path.join(tmp, "e"),
+                                     "VOICE_STATION": os.path.join(tmp, "other")}, registry=False)
+        with pytest.raises(SP.StudioPathsError, match="OMNIVOICE_DIR.*tuyệt đối"):
+            truyen_paths.engine_dir({"OMNIVOICE_DIR": "relative/engine"}, registry=False)
+        check(truyen_paths.engine_dir({"OMNIVOICE_DIR": os.path.join(tmp, "e"), "VOICE_STATION": tmp},
                                       registry=False) == os.path.join(tmp, "e"),
-              "P-T1 OMNIVOICE_DIR (cụ thể) thắng VOICE_STATION (test sandbox không trượt ra trạm thật)")
+              "P-T1 hai biến cùng trạm giữ đường engine đã khai")
         os.environ["HOME"] = tmp
         os.environ["USERPROFILE"] = tmp
         check(truyen_paths.engine_dir({"VOICE_STATION": "~/st"}, registry=False)

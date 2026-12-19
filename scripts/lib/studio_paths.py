@@ -270,8 +270,8 @@ def duong_nguoi_go(s) -> str:
     return s
 
 
-def opcos_root(env=None, home=None, *, allow_home=True) -> Path | None:
-    """Tìm gốc OpcOS. Chỉ dò cây hệ thống mặc định khi bên gọi cho phép."""
+def opcos_root(env=None, home=None, *, allow_home=True, repo=None) -> Path | None:
+    """Tìm gốc OpcOS đã khai, hoặc dò dấu `system/` theo vị trí được phép."""
     env = os.environ if env is None else env
     root = (env.get("OPCOS_ROOT") or "").strip()
     if root:
@@ -279,6 +279,10 @@ def opcos_root(env=None, home=None, *, allow_home=True) -> Path | None:
     workspaces = (env.get("OPCOS_WORKSPACES") or "").strip()
     if workspaces:
         return Path(workspaces).expanduser().absolute().parent
+    if repo is not None:
+        for folder in Path(repo).resolve().parents:
+            if folder.name.casefold() == "plugins" and (folder.parent / "system").is_dir():
+                return folder.parent
     if not allow_home:
         return None
     default = (Path(home) if home is not None else Path.home()) / "OpcOS"
@@ -547,22 +551,31 @@ def _duong_tram_ngoai(value, source) -> Path | None:
     return Path(os.path.normpath(path))
 
 
+def _declared_voice_paths(read) -> tuple[Path | None, Path | None]:
+    station = _duong_tram_ngoai(read("VOICE_STATION"), "VOICE_STATION")
+    engine = _duong_tram_ngoai(read("OMNIVOICE_DIR"), "OMNIVOICE_DIR")
+    if engine is not None:
+        if station is not None and station.resolve() != engine.parent.resolve():
+            raise StudioPathsError("VOICE_STATION và OMNIVOICE_DIR trỏ tới hai trạm giọng khác nhau")
+        return station or engine.parent, engine
+    return station, None
+
+
 def declared_external_station(kind, repo=None, *, read_env=None) -> Path | None:
     """Chỉ đọc biến được khai, dùng chung cho bộ cài và bước đầu khi chạy."""
     read = read_env if read_env is not None else lambda name: secret_env(name, repo)
     if kind == "voice":
-        path = _duong_tram_ngoai(read("VOICE_STATION"), "VOICE_STATION")
-        if path is not None:
-            return path
-        engine = _duong_tram_ngoai(read("OMNIVOICE_DIR"), "OMNIVOICE_DIR")
-        return engine.parent if engine is not None else None
+        return _declared_voice_paths(read)[0]
     return (_duong_tram_ngoai(read("VIDEO_STATION"), "VIDEO_STATION")
             or _duong_tram_ngoai(read("VIDEO_ROOT"), "VIDEO_ROOT"))
 
 
-def _opcos_external_station(repo_key, env) -> Path | None:
+def _opcos_external_station(repo_key, env, repo) -> Path | None:
     root = opcos_root(env, allow_home=False)
     if root is None:
+        if repo is not None and opcos_root(env, allow_home=False, repo=repo) is not None:
+            raise StudioPathsError(f"WS_BAD_CONFIG: {repo_key}: thiếu OPCOS_ROOT hoặc OPCOS_WORKSPACES "
+                                   "cho bản cài trong cây plugins của OpcOS")
         return None
     resolver = root / "system/operations/lib/ws_resolve.py"
     source = f"WS_BAD_CONFIG: ws_resolve.py cho {repo_key} (OPCOS_ROOT={root})"
@@ -590,34 +603,48 @@ def _opcos_external_station(repo_key, env) -> Path | None:
     return path.resolve()
 
 
-def _tram_ngoai(kind, repo_key, repo, *, env=None, read_env=None) -> Path | None:
-    if env is not None and read_env is None:
-        read_env = env.get
-    declared = declared_external_station(kind, repo, read_env=read_env)
-    if declared is not None:
-        return declared
+def _tram_ngoai(kind, repo_key, repo, env) -> Path | None:
+    """Các nấc phân giải sau biến tường minh."""
     # Môi trường giả do bên gọi truyền vào không được dò repo thật khi không chỉ định repo.
     use_repo = repo is not None or env is None
     key = f"{kind}_station"
     local = _duong_tram_ngoai(local_config(repo).get(key), f"{LOCAL_CONFIG}#{key}") if use_repo else None
     if local is not None:
         return local
-    mapped = _opcos_external_station(repo_key, os.environ if env is None else env)
+    detected_repo = (repo or repo_root()) if use_repo else None
+    mapped = _opcos_external_station(repo_key, os.environ if env is None else env, detected_repo)
     if mapped is not None:
         return mapped
     return tram_anh_em(repo_key, repo) if use_repo else None
 
 
+def _voice_paths(repo, env, read_env) -> tuple[Path | None, Path | None]:
+    read = read_env if read_env is not None else (env.get if env is not None else
+                                                  lambda name: secret_env(name, repo))
+    station, engine = _declared_voice_paths(read)
+    if station is None:
+        station = _tram_ngoai("voice", REPO_GIONG, repo, env)
+    return station, engine
+
+
 def voice_station(repo=None, *, env=None, read_env=None) -> Path | None:
-    """Trạm giọng: `VOICE_STATION` → `OMNIVOICE_DIR` (tên CŨ = thư mục ENGINE, lùi một cấp)
-    → `studio.local.json: voice_station` → OpcOS v2 → repo anh em → None."""
-    return _tram_ngoai("voice", REPO_GIONG, repo, env=env, read_env=read_env)
+    """Trạm giọng từ biến khai → studio.local.json → OpcOS v2 → repo anh em."""
+    return _voice_paths(repo, env, read_env)[0]
+
+
+def voice_engine_dir(repo=None, *, env=None, read_env=None) -> Path | None:
+    """Đường engine cũ, dùng chung quy tắc chọn trạm với `voice_station`."""
+    station, engine = _voice_paths(repo, env, read_env)
+    return (engine or station / "omnivoice") if station is not None else None
 
 
 def video_station(repo=None, *, env=None, read_env=None) -> Path | None:
     """Trạm video: `VIDEO_STATION` → `VIDEO_ROOT` (tên cũ) → `studio.local.json: video_station`
     → OpcOS v2 → repo anh em → None."""
-    return _tram_ngoai("video", REPO_VIDEO, repo, env=env, read_env=read_env)
+    if env is not None and read_env is None:
+        read_env = env.get
+    return (declared_external_station("video", repo, read_env=read_env)
+            or _tram_ngoai("video", REPO_VIDEO, repo, env))
 
 
 # ── repo anh em: suy từ THƯ MỤC CHA của bản clone, không từ một tên thư mục cố định ─────

@@ -8,8 +8,12 @@ Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject
 - Dùng bộ phân giải trạm OpcOS v2 cho giọng và video khi chưa có đường khai tường minh.
   Runner PowerShell và Python dùng chung thứ tự và báo lỗi ngay nếu bản đồ trả đích sai.
 - Plist chỉ lưu đường trạm đã khai và chuyển tiếp gốc OpcOS để job đọc bản đồ khi chạy.
-  Khởi tạo kho marketing chỉ lưu đường trạm năng lực đã khai.
+  Lịch dọn tuần Windows cũng giữ gốc OpcOS đã khai. Khởi tạo kho marketing chỉ lưu đường
+  trạm năng lực đã khai.
 - Dọn tuần chỉ quét media giọng và video ở trạm có `station.json` khai đúng nguồn tạo.
+  Các gốc quét chồng lên trạm bị từ chối cũng được bỏ qua.
+- Bộ gọi giọng và video chuyển đường trạm đã chọn cho tiến trình con. Engine truyện và
+  danh sách giọng báo lỗi cấu hình trạm ngay tại nơi gọi.
 
 ## 3.4.0 — chưa phát hành
 

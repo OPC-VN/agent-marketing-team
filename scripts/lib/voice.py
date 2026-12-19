@@ -172,8 +172,12 @@ def list_profiles(goc: Path | None = None, timeout=120) -> list[dict] | None:
     default, voice_dir}]`. Trả danh sách dict (đã chuẩn hoá `name` về NFC), hoặc None khi không hỏi
     được: lệnh chưa có / trạm chưa sẵn / python hỏng — người gọi tự lùi và nói ra."""
     try:
+        goc = goc or station()
         argv = [python_exe(goc), "-m", MODULE, "profiles", "list", "--json"]
-        data = SC.call(argv, prog=f"{PROG} profiles list", timeout=timeout)
+        data = SC.call(argv, prog=f"{PROG} profiles list", timeout=timeout,
+                       env=dict(os.environ, VOICE_STATION=str(goc)))
+    except SP.StudioPathsError:
+        raise
     except SC.StudioError:
         return None
     ds = data.get("profiles")
@@ -196,6 +200,8 @@ def inventory(goc: Path | None = None) -> tuple[set[str] | None, str, Path | Non
         return {d["name"] for d in ds}, "cli", None
     try:
         kho = voices_dir(goc)
+    except SP.StudioPathsError:
+        raise
     except SC.StudioError:
         return None, "không", None
     if not kho.is_dir():
@@ -236,7 +242,8 @@ def speak(text: str | None = None, *, file: str | None = None, out: str,
     if not (out or "").strip():
         raise SC.ContractError("speak: thiếu `out` (đường file audio ra)")
 
-    argv = [python_exe(), "-m", MODULE, "speak", "--out", str(out)]
+    goc = station()
+    argv = [python_exe(goc), "-m", MODULE, "speak", "--out", str(out)]
     argv += ["--file", str(file)] if file else ["--text", text]
     for co, gia in (("--profile", profile), ("--lang", lang),
                     ("--speed", speed), ("--seed", seed)):
@@ -245,7 +252,8 @@ def speak(text: str | None = None, *, file: str | None = None, out: str,
     if normalize:
         argv.append("--normalize")
     argv.append("--json")
-    return SC.call(argv, prog=f"{PROG} speak", timeout=timeout)
+    return SC.call(argv, prog=f"{PROG} speak", timeout=timeout,
+                   env=dict(os.environ, VOICE_STATION=str(goc)))
 
 
 # ── ngoại lệ in-process ──────────────────────────────────────────────────────────────

@@ -273,10 +273,10 @@ def _kham_tram_opcos(so: So, nguon: str, che_do: str | None = None) -> None:
     tram = Path(goc)
     if not (tram / SP.SO_KENH).is_file():
         nguon_opcos = f"OPCOS_WORKSPACES={bien}" if bien else "OPCOS_ROOT"
-        so.nhac(f"{nguon_opcos}: {goc} chưa là trạm (không có {SP.SO_KENH}) — "
+        so.nhac(f"[opcos-station] {nguon_opcos}: {goc} chưa là trạm (không có {SP.SO_KENH}) — "
                 "bỏ qua, không ảnh hưởng.")
     elif nguon in (SP.WORKSPACE, SP.WORKSPACE_CU, "default"):
-        so.nhac(f"máy có trạm OpcOS {tram} nhưng trạm đang dùng là {nguon}. Muốn dùng trạm "
+        so.nhac(f"[opcos-station] máy có trạm OpcOS {tram} nhưng trạm đang dùng là {nguon}. Muốn dùng trạm "
                 f"OpcOS: `python scripts/pipeline/init_station.py --mode separate --station {tram}`.")
 
 

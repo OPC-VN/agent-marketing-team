@@ -107,6 +107,45 @@ def test_chi_quet_tram_giong_dung_dau_hieu(may, capsys, marker):
     assert not (may["ngay"] / "bai.mp4").exists()
 
 
+@pytest.mark.parametrize("kind,label", [("VOICE_STATION", "giong"), ("VIDEO_STATION", "video")])
+@pytest.mark.parametrize("overlap", ["child", "parent", "other-parent", "alias", "separate"])
+def test_goc_dua_cho_prune_khong_chong_tram_bi_tu_choi(
+        may, monkeypatch, tmp_path, capsys, kind, label, overlap):
+    tram = may["mkt"]
+    other = "video" if label == "giong" else "giong"
+    rejected = {
+        "child": tram / "kenh" / "tram-chua-xac-minh",
+        "parent": tmp_path,
+        "other-parent": may[other] / "tram-chua-xac-minh",
+        "alias": tmp_path / "tram-chua-xac-minh",
+        "separate": tmp_path / "tram-chua-xac-minh",
+    }[overlap]
+    rejected.mkdir(exist_ok=True)
+    if overlap == "alias":
+        alias = tram / "alias"
+        if os.name == "nt":
+            import subprocess
+            made = subprocess.run(["cmd", "/c", "mklink", "/J", str(alias), str(rejected)],
+                                  capture_output=True, timeout=10)
+            assert made.returncode == 0, made.stderr
+        else:
+            alias.symlink_to(rejected, target_is_directory=True)
+    monkeypatch.setenv(kind, str(rejected))
+    called = []
+
+    def record(tram, roots, *args, **kwargs):
+        called.append(roots)
+        return 0, {}
+
+    monkeypatch.setattr(WC, "doi_media", record)
+    ma, out = _chay(may, "--dry-run", capsys=capsys)
+    assert ma == 0 and f"CLEANUP_SKIP label={label} reason=unverified-station" in out
+    expected = [f"kenh={tram / 'kenh'}"] if overlap in {"other-parent", "alias", "separate"} else []
+    if overlap not in {"parent", "other-parent"}:
+        expected.append(f"tram-{other}={may[other]}")
+    assert called == [expected]
+
+
 def test_chay_that_doi_vao_trash_hom_nay_kem_ke_khai(may, capsys):
     ma, out = _chay(may, capsys=capsys)
     assert ma == 0, out

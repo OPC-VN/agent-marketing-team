@@ -19,8 +19,8 @@ trạm marketing; mọi thứ HÌNH (nền, logo, lửa tiêu đề, font) ở t
                       `<trạm video>/assets/channels/<kênh>/` (`shared/…` → `assets/shared/…`);
                       tên khai ở `channel.yml: media`. Chưa dời trạm (TK5) ⇒ lùi về
                       `<trạm giọng>/omnivoice/assets/<tên cũ>` + cảnh báo.
-    engine_dir()      [LEGACY — chỉ để đọc cây cũ] OMNIVOICE_DIR → <VOICE_STATION>/omnivoice →
-                      ... → DỪNG. Không còn script nào BẮT BUỘC nó.
+    engine_dir()      [LEGACY — chỉ để đọc cây cũ] engine đã khai trong trạm giọng,
+                      hoặc `<trạm giọng>/omnivoice`.
     venv_python()     python của venv torch: OMNIVOICE_PY → <engine>/.venv/{Scripts,bin}/python*
                       → `station.json: venv` của trạm giọng → runtime của OpcOS → `.venv` của repo
                       anh em `agent-video-studio` rồi `agent-voice-studio` → chính interpreter
@@ -110,10 +110,10 @@ def token_truyen(env=None, registry=True):
 
 
 def engine_dir(env=None, registry=True, sp=None):
-    eng = getenv("OMNIVOICE_DIR", env, registry)
-    if eng:
-        return _expand(eng)
-    return os.path.join(voice_station(env, registry, sp), "omnivoice")
+    goc = _station("engine", env, registry, sp)
+    if goc is not None:
+        return str(goc)
+    raise SystemExit(_THIEU_TRAM_GIONG)
 
 
 def _warn(msg):
@@ -127,6 +127,8 @@ CHANNEL_ID = "nghe-tien-truyen"          # tên thư mục kênh trong trạm ma
 ENV_CAMPAIGN = "TRUYEN_CAMPAIGN_DIR"     # thư mục chiến dịch (chứa truyen-state.json)
 DEFAULT_VOICE = "giong-tien-hiep"        # profile giọng của kênh; tên cũ có dấu chỉ còn để nhận ra
 _TEN_CU_GIONG_MAC_DINH = ("giọng tiên hiệp", "giong tien hiep", DEFAULT_VOICE)
+_THIEU_TRAM_GIONG = ("truyen_paths: không biết trạm giọng ở đâu — kiểm OPCOS_ROOT/OPCOS_WORKSPACES "
+                    "hoặc đặt VOICE_STATION (gốc trạm) hay OMNIVOICE_DIR (thư mục engine).")
 
 
 def is_default_voice(name):
@@ -140,8 +142,7 @@ def voice_station(env=None, registry=True, sp=None):
     goc = _station("voice", env, registry, sp)
     if goc:
         return str(goc)
-    raise SystemExit("truyen_paths: không biết trạm giọng ở đâu — kiểm OPCOS_ROOT/OPCOS_WORKSPACES "
-                     "hoặc đặt VOICE_STATION (gốc trạm) hay OMNIVOICE_DIR (thư mục engine).")
+    raise SystemExit(_THIEU_TRAM_GIONG)
 
 
 def video_station(env=None, registry=True, sp=None):
@@ -151,12 +152,13 @@ def video_station(env=None, registry=True, sp=None):
 
 def _station(kind, env, registry, sp):
     SP = sp if sp is not None else _sp(required=True)
-    resolve = SP.voice_station if kind == "voice" else SP.video_station
-
     def read(name):
         value = getenv(name, env, registry)
         return value or (SP.secret_env(name) if env is None else "")
 
+    if kind == "engine":
+        return SP.voice_engine_dir(env=env, read_env=read)
+    resolve = SP.voice_station if kind == "voice" else SP.video_station
     return resolve(env=env, read_env=read)
 
 
@@ -289,6 +291,8 @@ def available_profiles(env=None, registry=True, sp=None):
     try:
         import voice
         return voice.profile_names()
+    except SP.StudioPathsError:
+        raise
     except Exception:  # noqa: BLE001 — danh sách chỉ để lọc pool; hỏng thì tin cấu hình
         return None
 

@@ -253,6 +253,9 @@ def test_voice_station_bien_moi_truong_roi_ten_cu_roi_local(repo_gia, tmp_path, 
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "giong" / "omnivoice"))
     assert SP.voice_station() == (tmp_path / "giong").resolve()   # tên CŨ = thư mục ENGINE
     monkeypatch.setenv("VOICE_STATION", str(tmp_path / "giong-moi"))
+    with pytest.raises(SP.StudioPathsError, match="VOICE_STATION.*OMNIVOICE_DIR"):
+        SP.voice_station()
+    monkeypatch.delenv("OMNIVOICE_DIR")
     assert SP.voice_station() == (tmp_path / "giong-moi").resolve()
 
 

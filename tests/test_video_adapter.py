@@ -23,6 +23,7 @@ import json, os, sys
 goc = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 don = json.load(open(os.path.join(goc, "dat-hang.json"), encoding="utf-8"))
 json.dump(sys.argv[1:], open(os.path.join(goc, "argv.json"), "w", encoding="utf-8"))
+json.dump(os.environ.get("VIDEO_STATION"), open(os.path.join(goc, "station-path.json"), "w"))
 sys.stderr.write("[gia] dang render\\n")
 for dong in don.get("rac", []):
     sys.stdout.write(dong + "\\n")
@@ -92,6 +93,13 @@ def test_render_ma_0_tra_dict_va_gui_dung_argv(tram, tmp_path):
     assert argv[argv.index("--input") + 1] == str(tram.spec_file)
     assert argv[argv.index("--out") + 1] == str(tmp_path / "ra")
     assert "--brand" not in argv and "--voice-profile" not in argv
+
+
+def test_cli_video_nhan_tram_da_phan_giai(tram, monkeypatch, tmp_path):
+    monkeypatch.delenv("VIDEO_STATION")
+    monkeypatch.setenv("VIDEO_ROOT", str(tram.station))
+    VD.render("news", str(tram.spec_file), str(tmp_path / "ra"), timeout=10)
+    assert json.loads((tram.pkg_dir / "station-path.json").read_text()) == str(tram.station)
 
 
 def test_brand_va_voice_profile_di_ra_khi_duoc_khai(tram, tmp_path):

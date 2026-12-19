@@ -75,10 +75,14 @@ ngày, xoay vòng log (`logs/launchd/` + `daily-logs/` của trạm giọng: xo�
 trên 5 MB giữ 1 MB cuối), báo dung lượng từng trạm qua Telegram. **Chỉ `--only` mới nạp** — kể
 cả `--all` cũng bỏ qua: dời file theo lịch là quyết định của chủ máy. Xem trước, không chạm gì:
 `pwsh scripts/runners/run-weekly-cleanup.ps1 -DryRun`. Windows: `-Register`.
+Khi đăng ký trên Windows, lịch giữ `OPCOS_ROOT` và `OPCOS_WORKSPACES` đã khai ở
+môi trường của tiến trình hoặc người dùng. Có thể chỉ định trực tiếp bằng `-OpcosRoot`
+và `-OpcosWorkspaces`. Đăng ký lại sau khi đổi các đường này.
 
 Job chỉ quét trạm giọng và video khi `station.json` đọc được và `created_by` bắt đầu
 bằng `voice-studio` hoặc `video-studio` tương ứng. Với trạm thiếu dấu hiệu này,
-job ghi `CLEANUP_SKIP` với `reason=unverified-station` và tiếp tục dọn kho marketing.
+job ghi `CLEANUP_SKIP` với `reason=unverified-station` và chỉ dọn các gốc marketing
+độc lập. Gốc chứa hoặc nằm trong trạm bị từ chối cũng được bỏ qua, kể cả qua liên kết thư mục.
 
 ### Lượt truyện: trần hai tầng (từ 1.1.8)
 

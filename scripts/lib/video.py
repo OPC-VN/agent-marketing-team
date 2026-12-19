@@ -106,14 +106,16 @@ def render(project: str, spec_path: str, out_dir: str, *, brand: str | None = No
     if brand and not Path(brand).is_file():
         raise SC.ContractError(f"render: không thấy file brand {brand!r}")
 
-    argv = [python_exe(), "-m", MODULE, "render", "--project", str(project),
+    goc = station()
+    argv = [python_exe(goc), "-m", MODULE, "render", "--project", str(project),
             "--input", str(spec_path), "--out", str(out_dir)]
     if brand:
         argv += ["--brand", str(brand)]
     if voice_profile:
         argv += ["--voice-profile", str(voice_profile)]
     argv.append("--json")
-    return SC.call(argv, prog=f"{PROG} render", timeout=timeout)
+    return SC.call(argv, prog=f"{PROG} render", timeout=timeout,
+                   env=dict(os.environ, VIDEO_STATION=str(goc)))
 
 
 def hyperframes_version(goc: Path | None = None) -> str | None:

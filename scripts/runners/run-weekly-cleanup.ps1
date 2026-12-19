@@ -15,7 +15,10 @@ param(
   [switch]$DryRun,
   [switch]$Register,
   [string]$TaskName = 'Marketing Weekly Cleanup',
-  [string]$Time = '04:00'
+  [string]$Time = '04:00',
+  [string]$OpcosRoot,
+  [string]$OpcosWorkspaces,
+  [string]$OpcosContext
 )
 
 $ErrorActionPreference = 'Continue'
@@ -23,8 +26,28 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } c
 $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8 = '1'
 
+if ($OpcosContext) {
+  try {
+    $saved = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($OpcosContext)) |
+      ConvertFrom-Json -ErrorAction Stop
+    if (-not ($saved.OPCOS_ROOT -or $saved.OPCOS_WORKSPACES)) { throw 'empty OpcOS context' }
+    $env:OPCOS_ROOT = $saved.OPCOS_ROOT
+    $env:OPCOS_WORKSPACES = $saved.OPCOS_WORKSPACES
+  } catch {
+    Write-Output 'Lich co cau hinh OPCOS_ROOT/OPCOS_WORKSPACES hong. Dang ky lai bang -Register.'
+    exit 2
+  }
+}
+if ($OpcosRoot) { $env:OPCOS_ROOT = $OpcosRoot }
+if ($OpcosWorkspaces) { $env:OPCOS_WORKSPACES = $OpcosWorkspaces }
+
 $engine = $PSScriptRoot
-. (Join-Path $engine 'brand-paths.ps1')
+try {
+  . (Join-Path $engine 'brand-paths.ps1') -DeferStationPaths:$Register
+} catch {
+  Write-Output $_.Exception.Message
+  exit 2
+}
 
 # -Register: task Chủ nhật, QUA wrapper báo cáo (NOTIFY_RUN — luật E2 của máy chạy lịch). Ngoài
 # giờ các job tin; lượt truyện (từ 00:00/03:00) có thể đang chạy — weekly_cleanup.py không cắt log
@@ -34,13 +57,33 @@ if ($Register) {
   $notify = Get-EnvVar 'NOTIFY_RUN'
   if (-not ($notify -and (Test-Path -LiteralPath $notify))) { Write-Output '-Register: dat NOTIFY_RUN = duong toi wrapper bao cao cua Task Scheduler.'; exit 2 }
   $self = Join-Path $engine 'run-weekly-cleanup.ps1'
-  $argStr = "-NoProfile -ExecutionPolicy Bypass -File `"$notify`" -Title `"$TaskName`" -Script `"$self`" -ScriptArgs `"`""
+  $roots = @{}
+  foreach ($name in @('OPCOS_ROOT', 'OPCOS_WORKSPACES')) {
+    $value = ([string](Get-EnvVar $name -NoDotEnv)).Trim()
+    if ($value) {
+      try {
+        $path = Resolve-Home $value
+        if (-not (Test-AbsoluteStationPath $path)) { throw 'relative path' }
+        $roots[$name] = [IO.Path]::GetFullPath($path)
+      } catch {
+        Write-Output "-Register: $name phai la duong tuyet doi hop le."
+        exit 2
+      }
+    }
+  }
+  $scriptArgs = ''
+  if ($roots.Count) {
+    # Một token giữ nguyên khoảng trắng/dấu tiếng Việt qua ScriptArgs của notify-run.
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($roots | ConvertTo-Json -Compress)))
+    $scriptArgs = "-OpcosContext $encoded"
+  }
+  $argStr = "-NoProfile -ExecutionPolicy Bypass -File `"$notify`" -Title `"$TaskName`" -Script `"$self`" -ScriptArgs `"$scriptArgs`""
   # Trình PowerShell ĐANG chạy file này — không viết cứng tên chương trình.
   $act = New-ScheduledTaskAction -Execute ((Get-Process -Id $PID).Path) -Argument $argStr
   $trg = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At $Time
   $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
   Register-ScheduledTask -TaskName $TaskName -Action $act -Trigger $trg -Settings $set `
-    -Description 'Don dung luong hang tuan: doi media da dang sang _trash, do _trash cu, xoay vong log, bao dung luong. Qua NOTIFY_RUN (Telegram).' -Force | Out-Null
+    -Description 'Don dung luong hang tuan: doi media da dang sang _trash, do _trash cu, xoay vong log, bao dung luong. Qua NOTIFY_RUN (Telegram).' -Force -ErrorAction Stop | Out-Null
   Write-Output ("Registered '" + $TaskName + "' Chu nhat " + $Time + ", notify-run wrapped.")
   exit 0
 }
