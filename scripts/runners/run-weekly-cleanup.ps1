@@ -18,7 +18,9 @@ param(
   [string]$Time = '04:00',
   [string]$OpcosRoot,
   [string]$OpcosWorkspaces,
-  [string]$OpcosContext
+  [string]$OpcosContext,
+  [string]$VoiceStation,
+  [string]$VideoStation
 )
 
 $ErrorActionPreference = 'Continue'
@@ -30,16 +32,25 @@ if ($OpcosContext) {
   try {
     $saved = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($OpcosContext)) |
       ConvertFrom-Json -ErrorAction Stop
-    if (-not ($saved.OPCOS_ROOT -or $saved.OPCOS_WORKSPACES)) { throw 'empty OpcOS context' }
-    $env:OPCOS_ROOT = $saved.OPCOS_ROOT
-    $env:OPCOS_WORKSPACES = $saved.OPCOS_WORKSPACES
+    $hasRoots = $saved.OPCOS_ROOT -or $saved.OPCOS_WORKSPACES
+    if (-not ($hasRoots -or $saved.VOICE_STATION -or $saved.OMNIVOICE_DIR -or
+              $saved.VIDEO_STATION -or $saved.VIDEO_ROOT)) { throw 'empty OpcOS context' }
+    if ($hasRoots) {
+      $env:OPCOS_ROOT = $saved.OPCOS_ROOT
+      $env:OPCOS_WORKSPACES = $saved.OPCOS_WORKSPACES
+    }
+    foreach ($name in @('VOICE_STATION', 'OMNIVOICE_DIR', 'VIDEO_STATION', 'VIDEO_ROOT')) {
+      if ($saved.$name) { Set-Item -Path "env:$name" -Value $saved.$name }
+    }
   } catch {
-    Write-Output 'Lich co cau hinh OPCOS_ROOT/OPCOS_WORKSPACES hong. Dang ky lai bang -Register.'
+    Write-Output 'Lich co cau hinh goc OpcOS hoac tram giong/video hong. Dang ky lai bang -Register.'
     exit 2
   }
 }
 if ($OpcosRoot) { $env:OPCOS_ROOT = $OpcosRoot }
 if ($OpcosWorkspaces) { $env:OPCOS_WORKSPACES = $OpcosWorkspaces }
+if ($VoiceStation) { $env:VOICE_STATION = $VoiceStation }
+if ($VideoStation) { $env:VIDEO_STATION = $VideoStation }
 
 $engine = $PSScriptRoot
 try {
@@ -57,14 +68,19 @@ if ($Register) {
   $notify = Get-EnvVar 'NOTIFY_RUN'
   if (-not ($notify -and (Test-Path -LiteralPath $notify))) { Write-Output '-Register: dat NOTIFY_RUN = duong toi wrapper bao cao cua Task Scheduler.'; exit 2 }
   $self = Join-Path $engine 'run-weekly-cleanup.ps1'
-  $roots = @{}
+  # Chỉ lấy cấu hình đã khai. Bản đồ trạm được đọc trong lượt chạy theo lịch.
+  $declared = Get-DeclaredExternalStationValues
   foreach ($name in @('OPCOS_ROOT', 'OPCOS_WORKSPACES')) {
-    $value = ([string](Get-EnvVar $name -NoDotEnv)).Trim()
+    $declared[$name] = Get-EnvVar $name -NoDotEnv
+  }
+  $context = @{}
+  foreach ($name in $declared.Keys) {
+    $value = ([string]$declared[$name]).Trim()
     if ($value) {
       try {
         $path = Resolve-Home $value
         if (-not (Test-AbsoluteStationPath $path)) { throw 'relative path' }
-        $roots[$name] = [IO.Path]::GetFullPath($path)
+        $context[$name] = [IO.Path]::GetFullPath($path)
       } catch {
         Write-Output "-Register: $name phai la duong tuyet doi hop le."
         exit 2
@@ -72,9 +88,9 @@ if ($Register) {
     }
   }
   $scriptArgs = ''
-  if ($roots.Count) {
+  if ($context.Count) {
     # Một token giữ nguyên khoảng trắng/dấu tiếng Việt qua ScriptArgs của notify-run.
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($roots | ConvertTo-Json -Compress)))
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($context | ConvertTo-Json -Compress)))
     $scriptArgs = "-OpcosContext $encoded"
   }
   $argStr = "-NoProfile -ExecutionPolicy Bypass -File `"$notify`" -Title `"$TaskName`" -Script `"$self`" -ScriptArgs `"$scriptArgs`""
@@ -88,7 +104,7 @@ if ($Register) {
   exit 0
 }
 
-$py = Find-Python -Repo $script:RepoRoot
+$py = Find-Python -Repo $script:RepoRoot -RuntimeRoot (Get-OpcosRuntimeRoot)
 if (-not $py) { Write-Output '[don] LOI: khong thay Python 3.10+ cua repo.'; exit 3 }
 $doiSo = @((Join-Path $engine 'weekly_cleanup.py'))
 if ($DryRun) { $doiSo += '--dry-run' }

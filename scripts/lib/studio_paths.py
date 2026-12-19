@@ -271,7 +271,7 @@ def duong_nguoi_go(s) -> str:
 
 
 def opcos_root(env=None, home=None, *, allow_home=True, repo=None) -> Path | None:
-    """Tìm gốc OpcOS đã khai, hoặc dò dấu `system/` theo vị trí được phép."""
+    """Tìm gốc OpcOS đã khai, hoặc dò dấu OpcOS theo vị trí được phép."""
     env = os.environ if env is None else env
     root = (env.get("OPCOS_ROOT") or "").strip()
     if root:
@@ -281,8 +281,10 @@ def opcos_root(env=None, home=None, *, allow_home=True, repo=None) -> Path | Non
         return Path(workspaces).expanduser().absolute().parent
     if repo is not None:
         for folder in Path(repo).resolve().parents:
-            if folder.name.casefold() == "plugins" and (folder.parent / "system").is_dir():
-                return folder.parent
+            parent = folder.parent
+            if (folder.name.casefold() == "plugins" and (parent / "system").is_dir()
+                    and (parent / "paths.json").is_file()):
+                return parent
     if not allow_home:
         return None
     default = (Path(home) if home is not None else Path.home()) / "OpcOS"

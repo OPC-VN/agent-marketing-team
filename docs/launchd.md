@@ -77,7 +77,11 @@ cả `--all` cũng bỏ qua: dời file theo lịch là quyết định của ch
 `pwsh scripts/runners/run-weekly-cleanup.ps1 -DryRun`. Windows: `-Register`.
 Khi đăng ký trên Windows, lịch giữ `OPCOS_ROOT` và `OPCOS_WORKSPACES` đã khai ở
 môi trường của tiến trình hoặc người dùng. Có thể chỉ định trực tiếp bằng `-OpcosRoot`
-và `-OpcosWorkspaces`. Đăng ký lại sau khi đổi các đường này.
+và `-OpcosWorkspaces`. Lịch cũng giữ `VOICE_STATION`, `VIDEO_STATION` và hai biến cũ
+`OMNIVOICE_DIR`, `VIDEO_ROOT` nếu đã khai. Có thể chỉ định trạm trực tiếp bằng
+`-VoiceStation` và `-VideoStation`. Trạm chưa khai được phân giải lúc chạy. Đăng ký lại
+sau khi đổi đường đã lưu. Runner có thể dùng Python trong runtime của OpcOS khi `PATH`
+không có Python.
 
 Job chỉ quét trạm giọng và video khi `station.json` đọc được và `created_by` bắt đầu
 bằng `voice-studio` hoặc `video-studio` tương ứng. Với trạm thiếu dấu hiệu này,

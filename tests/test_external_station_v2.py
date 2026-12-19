@@ -5,11 +5,14 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import venv
+from base64 import b64decode
 from pathlib import Path
 
 import pytest
 
 import studio_paths as SP
+from test_runner_brand_paths import _ban_sao_khong_registry
 
 ROOT = Path(__file__).resolve().parents[1]
 for directory in ("scripts/runners", "scripts/pipeline", "scripts/runners/story"):
@@ -21,6 +24,7 @@ import truyen_paths as TP
 import voice as V
 
 LABEL = "studio.marketing.daily-story"
+PS = os.environ.get("BRAND_PATHS_PS") or shutil.which("powershell") or shutil.which("pwsh")
 
 
 @pytest.fixture
@@ -91,9 +95,6 @@ def test_kho_giong_cu_khong_nuot_loi_cau_hinh(monkeypatch):
         V.inventory()
 
 
-PS = (os.environ.get("BRAND_PATHS_PS") or shutil.which("powershell") or shutil.which("pwsh"))
-
-
 @pytest.fixture
 def shell_station(tmp_path):
     if not PS:
@@ -101,16 +102,20 @@ def shell_station(tmp_path):
     opcos = tmp_path / "May OpcOS"
     repo = opcos / "plugins" / "marketing"
     files = (
-        "scripts/runners/run-weekly-cleanup.ps1", "scripts/runners/brand-paths.ps1",
+        "scripts/runners/run-weekly-cleanup.ps1",
         "scripts/runners/weekly_cleanup.py", "scripts/pipeline/campaign_cfg.py",
-        "scripts/pipeline/prune_media.py", "scripts/lib/studio_contract.py",
-        "scripts/lib/studio_paths.py", "scripts/lib/station_target.py",
+        "scripts/pipeline/prune_media.py",
         "scripts/lib/log_rotate.py", "scripts/lib/publish_evidence.py", "install.ps1",
+    )
+    _ban_sao_khong_registry(
+        repo / "scripts/runners/brand-paths.ps1",
+        '(& { Add-Content -LiteralPath $env:TEST_REGISTRY_LOG -Value $Name; '
+        '[Environment]::GetEnvironmentVariable("TEST_USER_$Name") })',
     )
     for name in files:
         target = repo / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, target)
+        target.write_bytes((ROOT / name).read_bytes())
     mkt = repo / "workspaces"
     mkt.mkdir()
     (repo / "studio.local.json").write_text('{"mode":"embedded"}')
@@ -122,9 +127,11 @@ def shell_station(tmp_path):
         (sibling / "pyproject.toml").write_text(f'[project]\nname = "{key}"\n')
     home = tmp_path / "home"
     home.mkdir()
+    drive, tail = os.path.splitdrive(home)
     env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "COMSPEC", "OS", "PATHEXT") if k in os.environ}
     env.update(PATH=str(Path(sys.executable).parent), USERPROFILE=str(home), HOME=str(home),
-               TEMP=str(tmp_path), TMP=str(tmp_path),
+               HOMEDRIVE=drive, HOMEPATH=tail, TEMP=str(tmp_path), TMP=str(tmp_path),
+               TEST_REGISTRY_LOG=str(tmp_path / "registry.txt"),
                MARKETING_STUDIO_PY=sys.executable, PYTHONDONTWRITEBYTECODE="1")
     return repo / files[0], opcos, env
 
@@ -134,6 +141,7 @@ def _install_fake_resolver(opcos):
     resolver.parent.mkdir(parents=True)
     resolver.write_text("import sys\nfrom pathlib import Path\n"
                         "print(Path(__file__).parents[3] / 'mapped' / sys.argv[2])\n")
+    return resolver
 
 
 def _run_ps(args, script, env):
@@ -142,11 +150,13 @@ def _run_ps(args, script, env):
                           errors="replace", timeout=30)
 
 
-@pytest.mark.parametrize("source", [None, "missing", "OPCOS_ROOT", "OPCOS_WORKSPACES"])
+@pytest.mark.parametrize("source", [None, "unrelated", "missing", "OPCOS_ROOT", "OPCOS_WORKSPACES"])
 def test_weekly_cleanup_vo_that_moi_truong_toi_thieu(shell_station, source):
     script, opcos, env = shell_station
     if source:
         _install_fake_resolver(opcos)
+    if source == "missing":
+        (opcos / "paths.json").write_text("{}")
     if source in ("OPCOS_ROOT", "OPCOS_WORKSPACES"):
         env[source] = str(opcos if source == "OPCOS_ROOT" else opcos / "workspaces")
     run = _run_ps(["-File", str(script), "-DryRun"], script, env)
@@ -157,15 +167,30 @@ def test_weekly_cleanup_vo_that_moi_truong_toi_thieu(shell_station, source):
     else:
         assert run.returncode == 0 and "CLEANUP_PRUNE mode=dry-run" in output, output
         for key in (SP.REPO_GIONG, SP.REPO_VIDEO):
-            target = opcos / "mapped" / key if source else opcos / "plugins" / key / "workspaces"
+            target = (opcos / "mapped" / key if source in ("OPCOS_ROOT", "OPCOS_WORKSPACES")
+                      else opcos / "plugins" / key / "workspaces")
             assert str(target.resolve()) in output
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
-@pytest.mark.parametrize("source", ["flags", "env"])
-def test_register_tuan_ghim_goc_va_chay_lai_qua_notify_gia(shell_station, source):
+def test_weekly_cleanup_tim_python_runtime_khi_path_khong_co_python(shell_station):
     script, opcos, env = shell_station
     _install_fake_resolver(opcos)
+    venv.EnvBuilder().create(opcos / "runtime/venvs/agent-marketing-team")
+    env.pop("MARKETING_STUDIO_PY")
+    env.update(PATH=env["HOME"], OPCOS_ROOT=str(opcos))
+    run = _run_ps(["-File", str(script), "-DryRun"], script, env)
+    output = run.stdout + run.stderr
+    assert run.returncode == 0 and "CLEANUP_PRUNE mode=dry-run" in output, output
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
+@pytest.mark.parametrize(("root_source", "station_source"), [
+    ("flags", "flags"), ("env", "env"), ("env", "registry"), ("flags", "legacy"),
+    ("env", None), (None, "env"),
+])
+def test_register_tuan_ghim_khai_bao_va_chay_lai_qua_notify_gia(shell_station, root_source, station_source):
+    script, opcos, env = shell_station
+    resolver = _install_fake_resolver(opcos)
     notify = script.parent / "notify fake.ps1"
     notify.write_text("param($Title, $Script, $ScriptArgs)\n"
                       "$parts = $ScriptArgs -split ' '\n"
@@ -176,23 +201,56 @@ def test_register_tuan_ghim_goc_va_chay_lai_qua_notify_gia(shell_station, source
         "function New-ScheduledTaskAction { param($Execute, $Argument); return $Argument }\n"
         "function New-ScheduledTaskTrigger {}\nfunction New-ScheduledTaskSettingsSet {}\n"
         "function Register-ScheduledTask { param($Action); Write-Host $Action }\n"
-        "if ($env:TEST_ROOT) { & $Script -Register -OpcosRoot $env:TEST_ROOT "
-        "-OpcosWorkspaces $env:TEST_WORKSPACES } else { & $Script -Register }\n"
+        "$options = @{}\n"
+        "if ($env:TEST_ROOT) { $options.OpcosRoot = $env:TEST_ROOT; "
+        "$options.OpcosWorkspaces = $env:TEST_WORKSPACES }\n"
+        "if ($env:TEST_VOICE) { $options.VoiceStation = $env:TEST_VOICE; "
+        "$options.VideoStation = $env:TEST_VIDEO }\n"
+        "& $Script -Register @options\n"
         "exit $LASTEXITCODE\n"
     )
-    root_key, ws_key = (("TEST_ROOT", "TEST_WORKSPACES") if source == "flags" else
-                        ("OPCOS_ROOT", "OPCOS_WORKSPACES"))
     registration_env = dict(env, NOTIFY_RUN=str(notify))
-    registration_env.update({root_key: str(opcos), ws_key: str(opcos / "workspaces")})
+    expected_context = {}
+    if root_source:
+        expected_context.update(OPCOS_ROOT=str(opcos), OPCOS_WORKSPACES=str(opcos / "workspaces"))
+        if root_source == "flags":
+            registration_env.update(TEST_ROOT=expected_context["OPCOS_ROOT"],
+                                    TEST_WORKSPACES=expected_context["OPCOS_WORKSPACES"])
+        else:
+            registration_env.update(expected_context)
+    declared = [opcos / "plugins" / key / "workspaces" for key in (SP.REPO_GIONG, SP.REPO_VIDEO)]
+    if station_source:
+        voice, video = map(str, declared)
+        if station_source == "legacy":
+            expected_context.update(OMNIVOICE_DIR=str(declared[0] / "engine"), VIDEO_ROOT=video)
+            registration_env.update(OMNIVOICE_DIR=expected_context["OMNIVOICE_DIR"], VIDEO_ROOT=video)
+        else:
+            expected_context.update(VOICE_STATION=voice, VIDEO_STATION=video)
+            keys = {"flags": ("TEST_VOICE", "TEST_VIDEO"),
+                    "env": ("VOICE_STATION", "VIDEO_STATION"),
+                    "registry": ("TEST_USER_VOICE_STATION", "TEST_USER_VIDEO_STATION")}
+            registration_env.update(zip(keys[station_source], (voice, video)))
     installed = _run_ps(["-File", str(register), str(script)], script, registration_env)
     assert installed.returncode == 0, installed.stdout + installed.stderr
     action, *_ = installed.stdout.splitlines()
     assert "-ScriptArgs" in action and "-OpcosContext " in action, installed.stdout
+    token = action.split("-OpcosContext ", 1)[1].split('"', 1)[0]
+    assert json.loads(b64decode(token)) == expected_context
+    if station_source == "registry":
+        reads = Path(env["TEST_REGISTRY_LOG"]).read_text().splitlines()
+        assert {"VOICE_STATION", "VIDEO_STATION"}.issubset(reads)
+
+    # Bản đồ có thể đổi sau khi cài lịch. Trạm chưa khai phải lấy đích mới.
+    remapped = opcos / "remapped"
+    shutil.copytree(opcos / "mapped", remapped)
+    resolver.write_text(resolver.read_text().replace("'mapped'", "'remapped'"))
+    if not root_source:
+        env["OPCOS_ROOT"] = str(opcos)
     run = subprocess.run(subprocess.list2cmdline([PS]) + " " + action, cwd=script.parent,
                          env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=30)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert str((opcos / "mapped" / SP.REPO_GIONG).resolve()) in run.stdout
-    assert str((opcos / "mapped" / SP.REPO_VIDEO).resolve()) in run.stdout
+    expected = declared if station_source else [remapped / SP.REPO_GIONG, remapped / SP.REPO_VIDEO]
+    assert all(str(path.resolve()) in run.stdout for path in expected), run.stdout
 
 
 def _plist(repo, monkeypatch):

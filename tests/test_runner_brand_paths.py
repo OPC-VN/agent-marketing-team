@@ -38,8 +38,8 @@ pytestmark = pytest.mark.skipif(not PS, reason="khong co PowerShell")
 _DONG_REGISTRY = "[Environment]::GetEnvironmentVariable($Name, 'User')"
 
 
-def _ban_sao_khong_registry(dich: Path) -> Path:
-    """Chép `brand-paths.ps1` sang `dich`, thay ĐÚNG MỘT lần dòng đọc registry User bằng `$null`.
+def _ban_sao_khong_registry(dich: Path, gia_tri_gia: str = "$null") -> Path:
+    """Chép `brand-paths.ps1` sang `dich`, thay ĐÚNG MỘT lần dòng đọc registry User.
 
     Cấm đổi `$env:OS`, `reg load`, cờ tắt registry trong mã sản phẩm, ghi đè `Get-EnvVar`:
     registry là hành vi cố ý của SUT, che bằng bản sao là cách duy nhất không chạm máy."""
@@ -48,7 +48,7 @@ def _ban_sao_khong_registry(dich: Path) -> Path:
     assert so_lan_thay == 1, (f"brand-paths.ps1 có {so_lan_thay} dòng đọc registry User (cần đúng 1) "
                               "— mã trôi, sửa fixture cho khớp")
     dich.parent.mkdir(parents=True, exist_ok=True)
-    dich.write_bytes(goc.replace(_DONG_REGISTRY, "$null").encode("utf-8"))
+    dich.write_bytes(goc.replace(_DONG_REGISTRY, gia_tri_gia).encode("utf-8"))
     guard = dich.parent.parent / "lib" / "station_target.py"
     guard.parent.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "scripts/lib/station_target.py", guard)

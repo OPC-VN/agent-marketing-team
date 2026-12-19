@@ -240,13 +240,17 @@ function Test-AbsoluteStationPath {
   return $Path.StartsWith('/')
 }
 
-function Get-ExternalStations {
-  $values = @{
+function Get-DeclaredExternalStationValues {
+  return @{
     VOICE_STATION = Get-EnvVar 'VOICE_STATION'
     OMNIVOICE_DIR = Get-EnvVar 'OMNIVOICE_DIR'
     VIDEO_STATION = Get-EnvVar 'VIDEO_STATION'
     VIDEO_ROOT = Get-EnvVar 'VIDEO_ROOT'
   }
+}
+
+function Get-ExternalStations {
+  $values = Get-DeclaredExternalStationValues
   if (-not $script:RepoRoot) {
     # Bản runner cũ chép vào trạm chỉ có các biến khai tại chỗ.
     $legacy = @{ voice = $null; video = $null }
