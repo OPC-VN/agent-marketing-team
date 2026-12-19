@@ -18,6 +18,7 @@ Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject
 - Lượt dọn tuần khôi phục biến môi trường của phiên gọi. Đăng ký lịch sau lượt xem
   trước chỉ lưu các đường trạm đã khai.
 - Lịch dọn tuần bỏ qua đường trạm do runner trước tự điền trong cùng phiên PowerShell.
+- Khai `MARKETING_AUTO_STATIONS` trong tài liệu và cô lập hai nhóm kiểm thử khỏi cấu hình trạm của máy chạy.
 
 ## 3.4.0 — chưa phát hành
 

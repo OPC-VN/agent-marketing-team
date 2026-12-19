@@ -465,7 +465,7 @@ def test_goi_y_Config_thang_workspace(bo_cuc_trong):
     assert _cung(_ket_qua_ps(bo_cuc_trong, config=str(cfg))["station"], khac)
 
 
-def test_v2_PS_va_Python_cung_tram(bo_cuc, monkeypatch):
+def test_v2_PS_va_Python_cung_tram(sandbox_home, bo_cuc, monkeypatch):
     b = bo_cuc
     opcos = b["tmp"] / "opcos"
     resolver = _viet(opcos / "system/operations/lib/ws_resolve.py",

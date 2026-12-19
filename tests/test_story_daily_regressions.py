@@ -421,12 +421,21 @@ CHI_WINDOWS = {"t1_plain_rmtree_reproduces_winerror5", "t2_rm_path_survives_read
 
 
 @pytest.mark.parametrize("ten", TAT_CA)
-def test_story_regression(ten, monkeypatch, tmp_path):
+def test_story_regression(ten, monkeypatch, tmp_path, sandbox_home):
     """Mỗi hàm kiểm cũ là một test pytest. ENGINE trỏ vào thư mục tạm: không chạm trạm giọng thật."""
     global daily_truyen
     import importlib
     if ten in CHI_WINDOWS and os.name != "nt":
         pytest.skip("hiện trường cờ ReadOnly trên thư mục là của Windows")
+    import truyen_paths
+
+    getenv = truyen_paths.getenv
+
+    def getenv_khong_registry(name, env=None, registry=True):
+        return getenv(name, env, registry=False)
+
+    # `sandbox_home` đã gỡ biến trạm của tiến trình. Không cho Windows đọc lại từ registry User.
+    monkeypatch.setattr(truyen_paths, "getenv", getenv_khong_registry)
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "engine"))
     if daily_truyen is None:
         daily_truyen = importlib.import_module("daily_truyen")
