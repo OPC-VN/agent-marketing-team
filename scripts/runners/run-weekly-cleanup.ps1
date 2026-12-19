@@ -27,6 +27,26 @@ $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch {}
 $rootNames = @('OPCOS_ROOT', 'OPCOS_WORKSPACES')
 $stationNames = @('VOICE_STATION', 'OMNIVOICE_DIR', 'VIDEO_STATION', 'VIDEO_ROOT')
+# Kiểm tra dấu trước khi thay đổi môi trường, đăng ký lịch hay dọn.
+$autoStationMarker = $env:MARKETING_AUTO_STATIONS
+# PowerShell 5.1 có thể đọc biến rỗng kế thừa thành $null qua $env:.
+$hasAutoStationMarker = $null -ne $autoStationMarker -or (
+  [IO.Path]::DirectorySeparatorChar -eq '\' -and
+  [Environment]::GetEnvironmentVariables().Keys -contains 'MARKETING_AUTO_STATIONS'
+)
+if ($hasAutoStationMarker) {
+  try {
+    $autoStations = $autoStationMarker | ConvertFrom-Json -ErrorAction Stop
+    # PowerShell có thể lấy phần tử duy nhất của mảng làm kết quả.
+    if ($autoStationMarker -notmatch '^\s*\{' -or $autoStations -isnot [pscustomobject]) {
+      throw 'Expected a JSON object.'
+    }
+  } catch {
+    Write-Output 'MARKETING_AUTO_STATIONS khong phai JSON object hop le. Mo phien PowerShell moi hoac xoa bien dau trong phien: Remove-Item Env:MARKETING_AUTO_STATIONS'
+    exit 2
+  }
+}
+
 # Các biến của lượt này chỉ phục vụ script và tiến trình con của nó.
 $previousEnvironment = @{}
 foreach ($name in ($rootNames + $stationNames + @('MARKETING_AUTO_STATIONS', 'PYTHONIOENCODING', 'PYTHONUTF8'))) {
@@ -39,10 +59,7 @@ try {
 
   # Bỏ giá trị tự điền của runner trước khi nạp tham số và chụp khai báo.
   # Get-EnvVar vẫn đọc registry User khi biến tiến trình đã được bỏ.
-  if ($env:MARKETING_AUTO_STATIONS) {
-    $autoStations = $null
-    try { $autoStations = $env:MARKETING_AUTO_STATIONS | ConvertFrom-Json -ErrorAction Stop }
-    catch { $autoStations = $null }
+  if ($hasAutoStationMarker) {
     foreach ($name in $stationNames) {
       $current = $previousEnvironment[$name]
       if ($current -and [string]::Equals($current, $autoStations.$name, [StringComparison]::Ordinal)) {

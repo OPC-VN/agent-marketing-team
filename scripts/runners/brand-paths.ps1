@@ -681,24 +681,43 @@ if (-not $DeferStationPaths) {
   # Ghi nguồn của hai biến chuẩn theo đúng giá trị sẽ chuyển cho tiến trình con.
   # Đường suy ra từ tên biến cũ cũng chỉ là giá trị dẫn xuất của biến chuẩn.
   $previousAutoStations = $null
-  if ($env:MARKETING_AUTO_STATIONS) {
-    try { $previousAutoStations = $env:MARKETING_AUTO_STATIONS | ConvertFrom-Json -ErrorAction Stop }
-    catch { $previousAutoStations = $null }
+  $autoStationMarker = $env:MARKETING_AUTO_STATIONS
+  # PowerShell 5.1 có thể đọc biến rỗng kế thừa thành $null qua $env:.
+  $hasAutoStationMarker = $null -ne $autoStationMarker -or (
+    [IO.Path]::DirectorySeparatorChar -eq '\' -and
+    [Environment]::GetEnvironmentVariables().Keys -contains 'MARKETING_AUTO_STATIONS'
+  )
+  $canUpdateAutoStations = $true
+  if ($hasAutoStationMarker) {
+    try {
+      $previousAutoStations = $autoStationMarker | ConvertFrom-Json -ErrorAction Stop
+      # PowerShell có thể lấy phần tử duy nhất của mảng làm kết quả.
+      if ($autoStationMarker -notmatch '^\s*\{' -or $previousAutoStations -isnot [pscustomobject]) {
+        throw 'Expected a JSON object.'
+      }
+    } catch {
+      $canUpdateAutoStations = $false
+      Write-Warning 'MARKETING_AUTO_STATIONS khong phai JSON object hop le. Giu nguyen dau cu de lich phat hien.' -WarningAction Continue
+    }
   }
-  $autoStations = @{}
-  $resolvedStations = @{ VOICE_STATION = $script:VoiceStation; VIDEO_STATION = $script:VideoStation }
-  foreach ($name in $resolvedStations.Keys) {
-    $current = [Environment]::GetEnvironmentVariable($name)
-    $wasAuto = $current -and [string]::Equals($current, $previousAutoStations.$name, [StringComparison]::Ordinal)
-    $declaredValue = ([string]$script:DeclaredExternalStations[$name]).Trim()
-    if ($resolvedStations[$name] -and ($wasAuto -or -not $declaredValue)) {
-      $autoStations[$name] = $resolvedStations[$name]
+  if ($canUpdateAutoStations) {
+    $autoStations = @{}
+    $resolvedStations = @{ VOICE_STATION = $script:VoiceStation; VIDEO_STATION = $script:VideoStation }
+    foreach ($name in $resolvedStations.Keys) {
+      $current = [Environment]::GetEnvironmentVariable($name)
+      $wasAuto = $current -and [string]::Equals($current, $previousAutoStations.$name, [StringComparison]::Ordinal)
+      $declaredValue = ([string]$script:DeclaredExternalStations[$name]).Trim()
+      if ($resolvedStations[$name] -and ($wasAuto -or -not $declaredValue)) {
+        $autoStations[$name] = $resolvedStations[$name]
+      }
     }
   }
   # Tiến trình con dùng đúng trạm đã phân giải ở đây.
   if ($script:VoiceStation) { $env:VOICE_STATION = $script:VoiceStation }
   if ($script:VideoStation) { $env:VIDEO_STATION = $script:VideoStation }
-  $env:MARKETING_AUTO_STATIONS = if ($autoStations.Count) { $autoStations | ConvertTo-Json -Compress }
+  if ($canUpdateAutoStations) {
+    $env:MARKETING_AUTO_STATIONS = if ($autoStations.Count) { $autoStations | ConvertTo-Json -Compress }
+  }
 }
 
 function Get-BrandDir {

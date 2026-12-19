@@ -315,8 +315,53 @@ def test_register_tuan_sau_dry_run_cung_phien_khong_ghim_tram(shell_station):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
-@pytest.mark.parametrize("legacy", [False, True])
-def test_register_tuan_sau_resolve_only_truyen_khong_ghim_tram(shell_station, legacy):
+@pytest.mark.parametrize("marker", ["{", "[{}]", "null", pytest.param("", id="empty")])
+@pytest.mark.parametrize("register", [True, False])
+def test_weekly_cleanup_dau_tu_phan_giai_hong_dung_truoc_khi_chay(shell_station, marker, register):
+    script, opcos, env = shell_station
+    notify = script.with_name("notify fake.ps1")
+    notify.touch()
+    task = script.with_name("task.txt")
+    task.write_text("existing task", encoding="utf-8")
+    cleanup = script.with_name("cleanup.txt")
+    script.with_name("weekly_cleanup.py").write_text(
+        "from pathlib import Path\nPath('cleanup.txt').touch()\n", encoding="utf-8",
+    )
+    wrapper = script.with_name("check rejected marker.ps1")
+    wrapper.write_text(
+        "param($Script)\n"
+        "function New-ScheduledTaskAction {}\n"
+        "function New-ScheduledTaskTrigger {}\n"
+        "function New-ScheduledTaskSettingsSet {}\n"
+        "function Register-ScheduledTask { Set-Content -LiteralPath 'task.txt' -Value 'changed' }\n"
+        "$before = [Environment]::GetEnvironmentVariables()\n"
+        "& $Script -Register:($env:TEST_REGISTER -eq 'yes')\n"
+        "$code = $LASTEXITCODE\n"
+        "$after = [Environment]::GetEnvironmentVariables()\n"
+        "$changed = @($before.Keys) + @($after.Keys) | Sort-Object -Unique |\n"
+        "  Where-Object { $before[$_] -cne $after[$_] }\n"
+        "Write-Output ('ENV_CHANGED=' + ($changed -join ','))\n"
+        "exit $code\n",
+        encoding="utf-8",
+    )
+    env.update(
+        NOTIFY_RUN=str(notify), OPCOS_ROOT=str(opcos), PYTHONIOENCODING="ascii",
+        VOICE_STATION=str(opcos / "mapped" / SP.REPO_GIONG),
+        VIDEO_STATION=str(opcos / "mapped" / SP.REPO_VIDEO),
+        TEST_REGISTER="yes" if register else "no",
+    )
+    env["MARKETING_AUTO_STATIONS" if marker else "marketing_auto_stations"] = marker
+    run = _run_ps(["-File", str(wrapper), str(script)], script, env)
+    output = run.stdout + run.stderr
+    assert run.returncode == 2 and "MARKETING_AUTO_STATIONS" in output, output
+    assert "PowerShell" in output and "Remove-Item Env:MARKETING_AUTO_STATIONS" in output
+    assert task.read_text(encoding="utf-8") == "existing task"
+    assert not cleanup.exists()
+    assert "ENV_CHANGED=" in run.stdout.splitlines(), output
+
+
+@pytest.fixture
+def story_runner(shell_station):
     script, opcos, env = shell_station
     _install_fake_resolver(opcos)
     daily = script.with_name("run-daily-truyen.ps1")
@@ -331,19 +376,54 @@ def test_register_tuan_sau_resolve_only_truyen_khong_ghim_tram(shell_station, le
     config = campaign / "logs" / "config.json"
     config.parent.mkdir()
     config.write_text("{}")
+    env.update(OPCOS_ROOT=str(opcos), NOTIFY_RUN=str(notify))
+    # ResolveOnly tìm Python của trạm giọng rồi dừng trước khi gọi nó.
+    for voice in (opcos / "mapped" / SP.REPO_GIONG, opcos / "plugins" / SP.REPO_GIONG / "workspaces"):
+        voice_python = voice / "omnivoice/.venv/Scripts/python.exe"
+        voice_python.parent.mkdir(parents=True)
+        voice_python.touch()
+    return script, opcos, env, daily, campaign, config
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell runner")
+@pytest.mark.parametrize("marker", ["{", "[{}]", "null", pytest.param("", id="empty")])
+def test_runner_truyen_giu_nguyen_dau_tu_phan_giai_hong(story_runner, marker):
+    script, _, env, daily, campaign, config = story_runner
+    env["MARKETING_AUTO_STATIONS" if marker else "marketing_auto_stations"] = marker
+    wrapper = script.with_name("check preserved marker.ps1")
+    wrapper.write_text(
+        "param($Daily, $Campaign, $Config)\n"
+        "& $Daily -ResolveOnly -Campaign $Campaign -Config $Config 3>&1 | ForEach-Object {\n"
+        "  if ($_ -is [System.Management.Automation.WarningRecord]) { Write-Output ('WARN=' + $_.Message) }\n"
+        "  else { Write-Output $_ }\n"
+        "}\n"
+        "$code = $LASTEXITCODE\n"
+        "$entries = [Environment]::GetEnvironmentVariables()\n"
+        "foreach ($name in $entries.Keys -eq 'MARKETING_AUTO_STATIONS') {\n"
+        "  Write-Output ('AUTO_STATIONS=' + $entries[$name])\n"
+        "}\n"
+        "exit $code\n",
+        encoding="utf-8",
+    )
+    run = _run_ps(["-File", str(wrapper), str(daily), str(campaign), str(config)], script, env)
+    output = run.stdout + run.stderr
+    assert run.returncode == 0 and "[truyen] ResolveOnly:" in output, output
+    assert f"AUTO_STATIONS={marker}" in run.stdout.splitlines(), output
+    warnings = [line for line in run.stdout.splitlines() if line.startswith("WARN=")]
+    assert len(warnings) == 1 and "MARKETING_AUTO_STATIONS" in warnings[0], output
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows Task Scheduler")
+@pytest.mark.parametrize("legacy", [False, True])
+def test_register_tuan_sau_resolve_only_truyen_khong_ghim_tram(story_runner, legacy):
+    script, opcos, env, daily, campaign, config = story_runner
     expected_context = {"OPCOS_ROOT": str(opcos)}
-    env.update(expected_context, NOTIFY_RUN=str(notify))
-    voice = opcos / "mapped" / SP.REPO_GIONG
     if legacy:
         voice = opcos / "plugins" / SP.REPO_GIONG / "workspaces"
         declared = {"OMNIVOICE_DIR": str(voice / "omnivoice"),
                     "VIDEO_ROOT": str(opcos / "plugins" / SP.REPO_VIDEO / "workspaces")}
         env.update(declared)
         expected_context.update(declared)
-    # ResolveOnly phải tìm được Python từ đúng trạm giọng và dừng trước khi gọi nó.
-    voice_python = voice / "omnivoice/.venv/Scripts/python.exe"
-    voice_python.parent.mkdir(parents=True)
-    voice_python.touch()
 
     run_both = script.with_name("resolve and register.ps1")
     run_both.write_text(
@@ -351,14 +431,20 @@ def test_register_tuan_sau_resolve_only_truyen_khong_ghim_tram(shell_station, le
         "function New-ScheduledTaskAction { param($Execute, $Argument); return $Argument }\n"
         "function New-ScheduledTaskTrigger {}\nfunction New-ScheduledTaskSettingsSet {}\n"
         "function Register-ScheduledTask { param($Action); Write-Host $Action }\n"
-        "& $Daily -ResolveOnly -Campaign $Campaign -Config $Config\n"
-        "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+        "foreach ($run in 1..2) {\n"
+        "  & $Daily -ResolveOnly -Campaign $Campaign -Config $Config\n"
+        "  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n"
+        "  Write-Output ('AUTO_STATIONS=' + $env:MARKETING_AUTO_STATIONS)\n"
+        "}\n"
         "& $Weekly -Register\n"
         "exit $LASTEXITCODE\n"
     )
     run = _run_ps(["-File", str(run_both), str(daily), str(script), str(campaign), str(config)], script, env)
     output = run.stdout + run.stderr
-    assert run.returncode == 0 and "[truyen] ResolveOnly:" in output and "-OpcosContext " in output, output
+    assert run.returncode == 0 and output.count("[truyen] ResolveOnly:") == 2, output
+    assert "-OpcosContext " in output, output
+    markers = [line.split("=", 1)[1] for line in run.stdout.splitlines() if line.startswith("AUTO_STATIONS=")]
+    assert len(markers) == 2 and json.loads(markers[0]) == json.loads(markers[1]), output
     token = run.stdout.split("-OpcosContext ", 1)[1].split('"', 1)[0]
     assert json.loads(b64decode(token)) == expected_context, output
 
