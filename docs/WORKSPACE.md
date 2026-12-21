@@ -26,7 +26,6 @@ Slot `channels_root` trỏ tới `04_SOCIAL_CONTENT/channels/` trong phòng và 
 `MARKETING_STUDIO_DATA` và `--station` của các lệnh marketing vẫn chỉ gốc kho kênh.
 `WS_AGENT_MARKETING_TEAM__SLOT_CHANNELS_ROOT` đứng trước biến cũ khi khai đường kho riêng.
 Đường kho khai qua biến phải tuyệt đối. Một kho ngoài phòng được dùng khi người vận hành chủ động chỉ định.
-Đường tương thích `workspaces/marketing` dẫn tới cùng kho kênh.
 
 Khuôn chiến dịch ưu tiên `OPCOS_RUNTIME` khi chọn runtime. Nếu người vận hành OpcOS cấp venv marketing,
 venv nằm ở `venvs/agent-marketing-team` trong gốc runtime. Runner tiếp tục dùng chính Python đã chạy
