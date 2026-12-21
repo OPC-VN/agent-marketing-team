@@ -3,6 +3,12 @@
 Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject.toml`
 (`tests/test_version_sync.py` giữ điều này). Phiên bản chưa gắn tag ghi rõ "chưa phát hành".
 
+## 3.4.2 — chưa phát hành
+
+Ngày 2026-12-21.
+
+- Đồng bộ khuôn `scripts/station_resolve.py` từ create-repo (OpcOS SPR-232): `--help` không vỡ khi console không UTF-8; `studio.local.json#station` nhận đường tương đối (giải theo gốc repo) và `~`; API trong tiến trình có `ignore_station_env`.
+
 ## 3.4.1 — chưa phát hành
 
 - Dùng bộ phân giải trạm OpcOS v2 cho giọng và video khi chưa có đường khai tường minh.
