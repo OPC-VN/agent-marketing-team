@@ -8,13 +8,16 @@ import re
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from functools import wraps
+from pathlib import Path, PureWindowsPath
 
 
 REPO = Path(__file__).resolve().parents[1]
 MANIFEST = REPO / "workspace.station.json"
 ROOT_ENV = "OPCOS_ROOT"
 WORKSPACES_ENV = "OPCOS_WORKSPACES"
+# Các repo nhúng bộ phân giải có thể nhận thêm đường ~ từ biến môi trường.
+EXPAND_CONFIGURED_HOME = False
 KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SLOT_KEY = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
 ENV_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -32,14 +35,43 @@ class StationError(ValueError):
 class DelegatedError(StationError):
     """Giữ nguyên thông điệp của bộ phân giải dùng chung."""
 
+    def __init__(self, code, stderr):
+        self.stderr = stderr
+        message = stderr if re.match(r"WS_[A-Z0-9_]+:", stderr) else f"WS_BAD_CONFIG: {stderr}"
+        super().__init__(code, message)
+
+
+def _write_diagnostic(stream, message):
+    encoding = getattr(stream, "encoding", None)
+    if encoding is not None:
+        message = message.encode(encoding, "backslashreplace").decode(encoding)
+    stream.write(message)
+
 
 class StationParser(argparse.ArgumentParser):
+    def _print_message(self, message, file=None):
+        if message:
+            _write_diagnostic(sys.stderr if file is None else file, message)
+
     def error(self, message):
         self.exit(2, f"WS_BAD_INPUT: {message}\n")
 
 
 def _bad(label, message):
     raise StationError(2, f"{label}: {message}")
+
+
+def _station_errors(resolve):
+    @wraps(resolve)
+    def wrapped(*args, **kwargs):
+        try:
+            return resolve(*args, **kwargs)
+        except StationError:
+            raise
+        except (OSError, RuntimeError, ValueError) as error:
+            raise StationError(2, f"WS_BAD_CONFIG: {error}") from error
+
+    return wrapped
 
 
 def _unique_keys(pairs):
@@ -138,11 +170,39 @@ def _manifest():
     return doc
 
 
-def _absolute(value, source):
+def _expand_home(value, *, configured=False):
+    windows = os.name == "nt"
+    uses_current_home = value == "~" or value.startswith("~/") or (windows and value.startswith("~\\"))
+    if uses_current_home or (configured and value.startswith("~")):
+        env = os.environ
+        if windows:
+            home = env.get("USERPROFILE")
+            if not home and (home_path := env.get("HOMEPATH")):
+                home_drive = env.get("HOMEDRIVE", "")
+                if home_drive or not configured:
+                    home = home_drive + home_path
+        else:
+            home = env.get("HOME")
+        if configured:
+            if not home:
+                home = env.get("HOME" if windows else "USERPROFILE")
+            if not home:
+                _bad("WS_BAD_CONFIG", "không có thư mục home trong môi trường được truyền")
+            if not uses_current_home:
+                _bad("WS_BAD_CONFIG", "đường bắt đầu bằng ~ phải trỏ tới thư mục home của lời gọi")
+        if home:
+            separators = "/\\" if windows else "/"
+            return home.rstrip(separators) + value[1:] if value != "~" else home
+    return value if configured else str(Path(value).expanduser())
+
+
+def _absolute(value, source, *, expand_home=False):
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
     if isinstance(value, str):
         value = value.strip()
+        if expand_home and EXPAND_CONFIGURED_HOME:
+            value = _expand_home(value, configured=True)
     if not isinstance(value, (str, os.PathLike)) or any(c in os.fspath(value) for c in "\x00\r\n"):
         _bad("WS_BAD_CONFIG", f"{source} phải là đường tuyệt đối")
     path = Path(value)
@@ -151,8 +211,8 @@ def _absolute(value, source):
     return path
 
 
-def _env_dir(name):
-    return _absolute(os.environ.get(name), name)
+def _env_dir(name, *, expand_home=False):
+    return _absolute(os.environ.get(name), name, expand_home=expand_home)
 
 
 def _guard_cache(doc, path):
@@ -164,9 +224,9 @@ def _guard_cache(doc, path):
 
 
 def _shared_resolver():
-    root = _env_dir(ROOT_ENV)
+    root = _env_dir(ROOT_ENV, expand_home=True)
     if root is None:
-        workspaces = _env_dir(WORKSPACES_ENV)
+        workspaces = _env_dir(WORKSPACES_ENV, expand_home=True)
         if workspaces is None:
             return None
         root = workspaces.parent
@@ -180,11 +240,15 @@ def _shared_call(resolver, doc, command, *args):
     env = os.environ.copy()
     for name in (doc["station_env"], *doc.get("legacy_envs", [])):
         env.pop(name, None)
+    if EXPAND_CONFIGURED_HOME:
+        for name in (ROOT_ENV, WORKSPACES_ENV):
+            if name in env:
+                env[name] = _expand_home(env[name].strip(), configured=True)
     env["PYTHONIOENCODING"] = "utf-8"
+    argv = [str(resolver), command, doc["repo_key"], *args, "--manifest", str(MANIFEST)]
     try:
         result = subprocess.run(
-            [sys.executable, str(resolver), command, doc["repo_key"], *args,
-             "--manifest", str(MANIFEST)],
+            [sys.executable, *argv],
             env=env, capture_output=True, encoding="utf-8", timeout=30,
         )
     except (OSError, UnicodeError, subprocess.TimeoutExpired) as error:
@@ -194,7 +258,7 @@ def _shared_call(resolver, doc, command, *args):
     lines = result.stdout.splitlines()
     if len(lines) != 1 or not Path(lines[0]).is_absolute() or "\x00" in lines[0]:
         _bad("WS_BAD_CONFIG", "bộ phân giải phải trả đúng một đường tuyệt đối")
-    sys.stderr.write(result.stderr)
+    _write_diagnostic(sys.stderr, result.stderr)
     return Path(lines[0])
 
 
@@ -202,18 +266,36 @@ def _local_config():
     return _read_object(REPO / "studio.local.json", "WS_BAD_CONFIG", optional=True)
 
 
-def _select_root(doc, station, entity):
-    for path, source in ((station, "--station"), (os.environ.get(doc["station_env"]), doc["station_env"])):
-        found = _absolute(path, source)
-        if found is not None:
-            return found, None
+def _local_station():
+    value = _local_config().get("station", "")
+    if not isinstance(value, str):
+        _bad("WS_BAD_CONFIG", "studio.local.json#station phải là chuỗi")
+    value = value.strip()
+    if not value:
+        return None
+    windows_path = PureWindowsPath(value)
+    if any(char in value for char in "\x00\r\n") or (windows_path.drive and not windows_path.root):
+        _bad("WS_BAD_CONFIG", "studio.local.json#station chứa đường không hợp lệ")
+    path = Path(_expand_home(value, configured=EXPAND_CONFIGURED_HOME))
+    return path if path.is_absolute() else Path(os.path.abspath(REPO / path))
+
+
+def _select_root(doc, station, entity, *, ignore_station_env):
+    explicit = _absolute(station, "--station", expand_home=True)
+    if explicit is not None:
+        return explicit, None
+    if not ignore_station_env:
+        configured = _env_dir(doc["station_env"], expand_home=True)
+        if configured is not None:
+            return configured, None
     if entity:
         entities = _local_config().get("entities", {})
         path = _absolute(entities.get(entity), f"entities[{entity!r}]") if isinstance(entities, dict) else None
         if path is None:
             _bad("WS_ENTITY_UNKNOWN", f"không có pháp nhân {entity!r}")
         return path, None
-    for name in doc.get("legacy_envs", []):
+    legacy_envs = () if ignore_station_env else doc.get("legacy_envs", [])
+    for name in legacy_envs:
         path = _env_dir(name)
         if path is None:
             continue
@@ -227,27 +309,31 @@ def _select_root(doc, station, entity):
                 warning = f"Cảnh báo bậc 6 (mã {error.code}). {warning}"
             if replacement:
                 _bad("WS_STALE_LEGACY_ENV", f"{name} trỏ tới đường không còn: {path}")
-        print(warning, file=sys.stderr)
+        _write_diagnostic(sys.stderr, f"{warning}\n")
         return path, None
-    local = _absolute(_local_config().get("station"), "studio.local.json#station")
+    local = _local_station()
     if local is not None:
         return local, None
     resolver = _shared_resolver()
     if resolver is not None:
-        return _shared_call(resolver, doc, "station"), resolver
+        return None, resolver
     if (REPO / ".git").exists():
         return REPO / doc.get("standalone_dir", "workspaces"), None
     raise StationError(3, f"WS_STATION_UNSET: đặt {doc['station_env']} hoặc --station tới thư mục dữ liệu.")
 
 
-def _root(doc, station, entity=None):
-    base, resolver = _select_root(doc, station, entity)
+def _root(doc, station, entity=None, *, ignore_station_env):
+    base, resolver = _select_root(doc, station, entity, ignore_station_env=ignore_station_env)
+    if resolver is not None:
+        base = _shared_call(resolver, doc, "station")
     _guard_cache(doc, base)
-    return base, resolver
+    return base
 
 
-def resolve_root(station=None, entity=None):
-    return _root(_manifest(), station, entity)[0]
+@_station_errors
+def resolve_root(station=None, entity=None, *, ignore_station_env=False):
+    """Trả gốc trạm, có thể bỏ qua biến trạm và các biến trạm cũ."""
+    return _root(_manifest(), station, entity, ignore_station_env=ignore_station_env)
 
 
 def _check_slot_target(path, base=None):
@@ -270,19 +356,27 @@ def _slot_override(doc, key, entries):
     return None
 
 
-def resolve_slot(key, *, client=None, ensure=False, station=None, entity=None):
+def resolve_slot(key, *, client=None, ensure=False, station=None, entity=None, ignore_station_env=False):
+    return _resolve_slot(key, client=client, ensure=ensure, station=station, entity=entity,
+                         ignore_station_env=ignore_station_env)
+
+
+@_station_errors
+def _resolve_slot(key, *, client=None, ensure=False, station=None, entity=None,
+                  ignore_station_env=False, before_write=None):
     doc = _manifest()
     if not _matches(SLOT_KEY, key) or (client is not None and not _matches(KEY, client)):
         _bad("WS_BAD_INPUT", "khoá slot hoặc tên khách sai mẫu")
     if doc["version"] == 1:
         _bad("WS_SLOT_UNDECLARED", f"tệp khai trạm v1 không khai slot {key}")
-    base, resolver = _root(doc, station, entity)
+    base, resolver = _select_root(doc, station, entity, ignore_station_env=ignore_station_env)
     if resolver is not None:
         args = [key, "--path-only"]
         if client is not None:
             args.extend(("--client", client))
         target = _shared_call(resolver, doc, "slot", *args)
     else:
+        _guard_cache(doc, base)
         local = _read_object(base / "station.json", "WS_BAD_STATION_JSON", optional=True).get("slots", {})
         _validate_slots(local, "WS_BAD_STATION_JSON")
         entries = (local.get(key), doc["slots"].get(key))
@@ -299,6 +393,8 @@ def resolve_slot(key, *, client=None, ensure=False, station=None, entity=None):
     if not target.is_dir():
         if not ensure:
             raise StationError(3, f"WS_SLOT_MISSING: chưa có thư mục {target}")
+        if before_write is not None:
+            before_write(target)
         target.mkdir(parents=True, exist_ok=True)
     return target
 
@@ -324,9 +420,14 @@ def _write_station(path, data):
             pending.unlink(missing_ok=True)
 
 
-def init_station(station=None):
+def init_station(station=None, *, ignore_station_env=False):
+    return _init_station(station, ignore_station_env=ignore_station_env)
+
+
+@_station_errors
+def _init_station(station=None, *, ignore_station_env=False, before_write=None):
     doc = _manifest()
-    base, _ = _root(doc, station)
+    base = _root(doc, station, ignore_station_env=ignore_station_env)
     path = base / "station.json"
     _check_slot_target(path, base)
     existing = _read_object(path, "WS_BAD_STATION_JSON", optional=True)
@@ -337,6 +438,8 @@ def init_station(station=None):
     for directory in directories:
         _check_slot_target(directory, base)
         _guard_cache(doc, directory)
+    if before_write is not None:
+        before_write(base)
     base.mkdir(parents=True, exist_ok=True)
     for directory in directories:
         directory.mkdir(parents=True, exist_ok=True)
@@ -344,7 +447,18 @@ def init_station(station=None):
     return base
 
 
+def _stdout_path(path):
+    output = str(path)
+    encoding = getattr(sys.stdout, "encoding", None)
+    if encoding is not None:
+        output.encode(encoding, errors="strict")
+    return output
+
+
 def main(argv=None):
+    reconfigure = getattr(sys.stderr, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
     parser = StationParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("root", "slot", "init"):
@@ -361,20 +475,20 @@ def main(argv=None):
         if args.command == "root":
             path = resolve_root(args.station, args.entity)
         elif args.command == "slot":
-            path = resolve_slot(args.key, client=args.client, ensure=args.ensure,
-                                station=args.station, entity=args.entity)
+            path = _resolve_slot(args.key, client=args.client, ensure=args.ensure,
+                                 station=args.station, entity=args.entity, before_write=_stdout_path)
         else:
-            path = init_station(args.station)
-        print(path)
+            path = _init_station(args.station, before_write=_stdout_path)
+        print(_stdout_path(path))
         return 0
     except DelegatedError as error:
-        sys.stderr.write(str(error))
+        _write_diagnostic(sys.stderr, error.stderr)
         return error.code
     except StationError as error:
-        print(error, file=sys.stderr)
+        _write_diagnostic(sys.stderr, f"{error}\n")
         return error.code
     except (OSError, RuntimeError, ValueError) as error:
-        print(f"WS_BAD_CONFIG: {error}", file=sys.stderr)
+        _write_diagnostic(sys.stderr, f"WS_BAD_CONFIG: {error}\n")
         return 2
 
 
