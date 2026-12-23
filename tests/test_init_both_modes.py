@@ -1636,7 +1636,7 @@ def test_tai_lieu_khong_con_noi_yes_ra_repo_workspaces_vo_dieu_kien():
           "`--yes` không bao giờ hỏi và ra `<repo>/workspaces`",
           "`--yes` ra `<repo>/workspaces` (không bao giờ hỏi)")
     da_doc = 0
-    for rel in ("docs/ONBOARDING.md", "docs/WORKSPACE.md", "AGENTS.md", "INSTALL.md", "README.md"):
+    for rel in ("docs/ONBOARDING.md", "docs/WORKSPACE.md", "AGENTS.md", "INSTALL.md", "README.md", "README.vi.md"):
         f = ROOT / rel
         if f.is_file():
             da_doc += 1

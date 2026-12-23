@@ -311,7 +311,7 @@ def test_link_tuong_doi_trong_markdown_DEU_toi_file_co_that():
 def test_README_va_trang_chu_KHONG_chep_so_test():
     """Số test đổi mỗi commit. Chép vào README (197) hay trang chủ (322) là sai ngay hôm sau."""
     so = re.compile(r"\b\d{2,}\s+test\b")
-    sai = [n for n in ("README.md", "docs/index.html")
+    sai = [n for n in ("README.md", "README.vi.md", "docs/index.html")
            if so.search((ROOT / n).read_text(encoding="utf-8"))]
     assert not sai, f"chép số test cứng vào: {sai} — nói cách chạy, đừng nói con số"
 
@@ -542,7 +542,7 @@ def test_tai_lieu_van_hanh_ton_tai(f):
 # theo; STATION_LAYOUT là chỗ họ tra khi muốn biết ba trạm ăn nhập với nhau thế nào.
 
 CAU_KHONG_BAT_BUOC = "không bắt buộc trạm giọng/video"
-NOI_PHAI_NOI_RO = ("README.md", "docs/ONBOARDING.md",
+NOI_PHAI_NOI_RO = ("README.vi.md", "docs/ONBOARDING.md",
                    "knowledge/toolchains/STATION_LAYOUT.md")
 
 
@@ -566,7 +566,7 @@ def test_cau_KHONG_BAT_BUOC_dung_dung_tu_ma_BO_CAI_in_ra():
 
 def test_README_tro_toi_runbook_va_onboarding():
     """Runbook không ai tìm thấy thì bằng không có. Cửa vào là README."""
-    t = (ROOT / "README.md").read_text(encoding="utf-8")
+    t = (ROOT / "README.vi.md").read_text(encoding="utf-8")
     for f in ("docs/RUNBOOK-DOI-MAY.md", "docs/ONBOARDING.md",
               "knowledge/toolchains/STATION_LAYOUT.md"):
         assert f in t, f"README chưa trỏ tới {f}"
