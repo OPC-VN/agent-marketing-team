@@ -18,7 +18,7 @@ Lập kế hoạch và sản xuất nội dung marketing cho blog, YouTube, Face
 2. Agent đề xuất đề tài. **Bạn duyệt** đề tài muốn làm (cổng 1).
 3. Agent viết từng bài cho mọi kênh và tự kiểm.
 4. **Bạn duyệt** trước khi đăng (cổng 2). Nếu bật cổng 3, bạn còn xem trang web thật trước.
-5. Đăng xong, đường dẫn thật và số đo được ghi ngược vào file chiến dịch.
+5. Đăng xong, đường dẫn thật được ghi lại. Số đo chưa thu tự động: bạn đọc ở trang phân tích của từng nền tảng và nhập tay, rồi số được ghi vào file chiến dịch.
 
 ## Điều nên biết
 

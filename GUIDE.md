@@ -18,7 +18,7 @@ Planning and producing marketing content across blog, YouTube and Facebook, wher
 2. It proposes topics. **You approve** the ones you want (gate 1).
 3. It writes each post for every channel and checks its own work.
 4. **You approve** before anything is published (gate 2). With the optional gate 3 you also view the live web page first.
-5. After publishing, the real links and numbers are written back into the campaign file.
+5. After publishing, the real link is recorded. Numbers are not collected automatically: you read them in each platform's analytics and enter them by hand, then they go into the campaign file.
 
 ## What you should know
 

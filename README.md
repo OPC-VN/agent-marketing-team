@@ -57,7 +57,7 @@ Workflow details: [workflows/00_WORKFLOW_INDEX.md](workflows/00_WORKFLOW_INDEX.m
 ## Read next
 
 - [Task map for agents](MAP.md) · [Sample station](examples/) · [Templates](templates/README.md)
-- [Onboarding in ten steps](docs/ONBOARDING.md) · [Station layout](knowledge/toolchains/STATION_LAYOUT.md) · [Moving machines](docs/RUNBOOK-DOI-MAY.md)
+- [Onboarding in ten steps](docs/ONBOARDING.md) · [Station layout](knowledge/toolchains/STATION_LAYOUT.md) · [Moving machines](docs/RUNBOOK-DOI-MAY.md) (only one machine runs the station at a time)
 - [Data model](knowledge/data_model/DATA_MODEL.md) · [Scheduled campaigns](knowledge/toolchains/NEWS_PIPELINE.md) · [Secrets](knowledge/toolchains/SECRETS.md) · [Workspace folders](docs/WORKSPACE.md)
 
 Most of these documents are in Vietnamese. The full Vietnamese overview is in [README.vi.md](README.vi.md).
