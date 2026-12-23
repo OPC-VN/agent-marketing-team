@@ -55,3 +55,4 @@ docs/plans/
 # Bài mẫu offline (samples/): chạy tay `blog_gates.py samples/bai-mau` ghi nhật ký cổng vào
 # thư mục bài. Kết quả KỲ VỌNG cố định là `samples/gates-expected.json`, không phải file này.
 samples/**/gates.json
+runtime/

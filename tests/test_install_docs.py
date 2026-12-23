@@ -36,8 +36,14 @@ def test_prompt_co_VI_va_EN_moi_ban_toi_da_12_dong():
 
 def test_README_chep_dung_prompt_VI():
     vi = _prompt()[0]
-    assert vi in (ROOT / "README.md").read_text(encoding="utf-8"), (
+    assert vi in (ROOT / "README.vi.md").read_text(encoding="utf-8"), (
         "README phải chép NGUYÊN VĂN prompt VI từ INSTALL.md — hai bản sửa tay sẽ trôi")
+
+
+def test_README_EN_chep_dung_prompt_EN():
+    en = _prompt()[1]
+    assert en in (ROOT / "README.md").read_text(encoding="utf-8"), (
+        "README.md phải chép NGUYÊN VĂN prompt EN từ INSTALL.md")
 
 
 @pytest.mark.parametrize("luat", [

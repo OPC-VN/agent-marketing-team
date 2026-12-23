@@ -266,7 +266,7 @@ Chi tiết từng host: [hosts/README.md](hosts/README.md). Dựng kênh đầu 
 
 ## Prompt copy-dán
 
-Đây là bản gốc của prompt; README chép đúng khối này.
+Đây là bản gốc của prompt; `README.vi.md` chép đúng khối tiếng Việt, `README.md` chép đúng khối tiếng Anh.
 
 ```text
 Hãy cài agent-marketing-team lên máy này cho chính ứng dụng AI bạn đang chạy.

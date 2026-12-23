@@ -72,7 +72,7 @@ EMAIL_MIEN_TRU = {
     ".claude-plugin/plugin.json": 1,
     ".claude-plugin/marketplace.json": 1,
     ".codex-plugin/plugin.json": 1,
-    "README.md": 1,
+    "README.vi.md": 1,
 }
 # Token: cái này buộc phải là regex vì bắt theo hình dạng.
 MAU_TOKEN = [
@@ -425,6 +425,7 @@ MIEN_TRU = {
     # Tên đầy đủ, website, GitHub của tác giả: chủ dự án chủ động công khai (18/10) ở khối
     # author/owner của manifest, NOTICE và mục Tác giả của README. Đếm chính xác từng file.
     ("README.md", "ten-nguoi"): 1,
+    ("README.vi.md", "ten-nguoi"): 1,
     # Hồ sơ giọng của chính chủ, và các file trỏ tới TÊN FILE đó. Đổi tên file hồ sơ
     # giọng là việc của đợt docs (P2-G5): nó kéo theo README + 5 chỗ tham chiếu.
     ("examples/example-studio/channel.yml", "to-chuc"): 1,
