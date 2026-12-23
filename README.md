@@ -46,6 +46,8 @@ new → plan 🔒 gate 1 → produce → selfqa 🔒 gate 2 → render → publi
                                                          web 🔒 gate 3 → YouTube · Facebook
 ```
 
+Measurement is manual: numbers are read from each platform's analytics and entered by hand; automatic collection does not exist yet.
+
 | Gate | A person decides |
 |---|---|
 | 1 | which topics are approved (`g1` in the content table) |
