@@ -345,7 +345,7 @@ def _fixture_repo(tmp_path: Path) -> tuple[Path, dict]:
 def _minimal_synthetic_repo(root: Path) -> Path:
     root.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    (root / ".agents" / "skills").mkdir(parents=True)
+    (root / "skills").mkdir(parents=True)
     return root
 
 
@@ -360,7 +360,7 @@ def test_inventory_refuses_symlink_before_reading_outside_synthetic_repo(tmp_pat
     root = _minimal_synthetic_repo(tmp_path / "repo")
     outside = tmp_path / "outside.md"
     outside.write_text("> Distilled from `example/source`.\n", encoding="utf-8")
-    link = root / ".agents" / "skills" / "escape.md"
+    link = root / "skills" / "escape.md"
     try:
         link.symlink_to(outside)
     except (OSError, NotImplementedError):
