@@ -32,7 +32,7 @@ bước thật sự cần tới chúng.
 
 Bản này khám ba phần: **F17** (hai chế độ cài), **hai trạm năng lực** của hợp đồng ba
 trạm — trạm giọng `agent-voice-studio`, trạm video `agent-video-studio` — và **thư mục
-`<trạm>/engine`** (cuối file), và **skill cho ứng dụng AI** (skill gốc + adapter Claude;
+`<trạm>/engine`** (cuối file), và **skill cho ứng dụng AI** (skill ở `skills/`;
 việc host nạp skill là `NOT_CHECKED`). Các phần sau nối vào qua `KHAM_THEM`, một danh sách,
 để thêm mục không phải sửa lại luồng.
 """
@@ -861,9 +861,8 @@ KHAM_THEM.append(kham_agy_model)
 
 # ══ Skill cho các ứng dụng AI (host) ═══════════════════════════════════════════════════
 #
-# Đo được từ đây: skill gốc có mặt, adapter của Claude khớp skill gốc. KHÔNG đo được từ
-# đây: host có thật sự nạp skill hay không — việc đó chỉ thấy trong một phiên MỚI của host
-# mở tại thư mục repo. Nên phần đó là NOT_CHECKED, không phải xanh.
+# Đo được từ đây: skill có mặt ở `skills/`. KHÔNG đo được từ đây: host có thật sự nạp skill
+# hay không — việc đó chỉ thấy trong một phiên MỚI của host đã cài plugin. Nên phần đó là NOT_CHECKED, không phải xanh.
 HOSTS = ("claude", "codex", "antigravity")
 
 

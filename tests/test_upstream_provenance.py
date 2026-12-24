@@ -111,7 +111,7 @@ def _safe_repo_path(root: Path, relative: object) -> Path | None:
 
 
 def _working_tree_inventory(root: Path) -> list[str]:
-    """Tracked và untracked không ignored, giới hạn trong bốn vùng được giao."""
+    """Tracked và untracked không ignored, giới hạn trong năm vùng được giao."""
     result = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *_ALLOWLIST],
         cwd=root,

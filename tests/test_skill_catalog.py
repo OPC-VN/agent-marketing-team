@@ -177,7 +177,7 @@ def test_catalog_read_errors_are_not_treated_as_empty(tmp_path):
         load_catalog(root)
 
 
-def test_skill_must_live_at_canonical_agents_skills_path(tmp_path):
+def test_skill_must_live_at_canonical_skills_path(tmp_path):
     root, catalog = _tree(tmp_path, path="elsewhere/alpha/SKILL.md")
     wrong = root / "elsewhere" / "alpha" / "SKILL.md"
     wrong.parent.mkdir(parents=True)

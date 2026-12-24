@@ -145,3 +145,20 @@ def test_INSTALL_du_cho_Mac_moi_tinh(y):
 def test_INSTALL_KHONG_bao_agent_tu_cai_Homebrew():
     """Lệnh cài Homebrew là tải-rồi-chạy — đúng thứ mục 0 cấm. Chỉ trỏ người dùng tới brew.sh."""
     assert "install.sh)" not in INSTALL and "curl -fsSL" not in INSTALL
+
+
+def test_cap_nhat_plugin_Codex_lam_moi_marketplace_TRUOC_khi_cai_lai():
+    """Marketplace thêm từ GitHub giữ bản chụp riêng: `remove` + `add` không `upgrade` là cài lại bản cũ."""
+    co = []
+    for f in [*ROOT.glob("*.md"), *ROOT.glob("hosts/**/*.md"), *ROOT.glob("docs/**/*.md"),
+              *ROOT.glob("docs/**/*.html")]:
+        if f.name == "CHANGELOG.md":
+            continue
+        t = f.read_text(encoding="utf-8")
+        go = t.find("codex plugin remove agent-marketing-team@")
+        if go < 0:
+            continue
+        co.append(f.name)
+        lam_moi = t.find("codex plugin marketplace upgrade agent-marketing-team")
+        assert 0 <= lam_moi < go, f"{f.relative_to(ROOT)}: thiếu `marketplace upgrade` trước `plugin remove`"
+    assert len(co) >= 2, f"chỉ thấy {co} — cổng đang quét hụt"

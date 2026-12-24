@@ -275,7 +275,9 @@ tên job khi chưa khai kênh/chiến dịch — đó là kết quả đúng c�
   Đừng xoá thư mục repo để cài lại: ở chế độ `embedded` nội dung nằm trong đó.
 - **Cập nhật plugin:** `git pull` không đổi bản plugin trong cache của host. Claude Code:
   `claude plugin marketplace update agent-marketing-team` rồi
-  `claude plugin update agent-marketing-team@agent-marketing-team`. Codex:
+  `claude plugin update agent-marketing-team@agent-marketing-team`. Codex giữ bản chụp riêng của
+  marketplace nên phải làm mới nó trước, nếu không sẽ cài lại bản cũ:
+  `codex plugin marketplace upgrade agent-marketing-team`, rồi
   `codex plugin remove agent-marketing-team@agent-marketing-team` rồi
   `codex plugin add agent-marketing-team@agent-marketing-team`. Xong thì mở phiên mới.
 - **Gỡ:** `uninstall.ps1 -DryRun` (xem trước) rồi `uninstall.ps1` (macOS: `./uninstall.sh`). Chỉ gỡ

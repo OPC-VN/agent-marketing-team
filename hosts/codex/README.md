@@ -10,7 +10,9 @@ hoặc desktop). Tự cài: làm theo mục 2–9 của [INSTALL.md](../../INSTA
   (trust) thư mục. Hỏi "liệt kê skill của plugin agent-marketing-team" để kiểm; phải thấy 14 skill.
 - **Sandbox:** nếu sandbox của Codex chặn `winget`/`pip` hay ghi ra ngoài thư mục, đưa đúng lệnh cho
   người dùng tự chạy trong PowerShell — không đổi thiết lập sandbox.
-- **Cập nhật:** bản trong cache không tự theo `git pull`:
+- **Cập nhật:** bản trong cache không tự theo `git pull`. Codex giữ bản chụp riêng của marketplace
+  nên phải làm mới nó trước, nếu không sẽ cài lại bản cũ:
+  `codex plugin marketplace upgrade agent-marketing-team`, rồi
   `codex plugin remove agent-marketing-team@agent-marketing-team` rồi
   `codex plugin add agent-marketing-team@agent-marketing-team`.
 - **Luật làm việc:** agent đọc [`AGENTS.md`](../../AGENTS.md) — ba cổng duyệt của người, không tự đăng.
