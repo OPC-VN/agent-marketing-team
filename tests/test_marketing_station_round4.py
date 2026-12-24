@@ -59,10 +59,17 @@ def test_default_opcos_runner_requires_channel_registry(checkout, tmp_path, monk
     assert forecast.returncode == 0 and forecast.stdout.strip() == str(store)
     python = python_script(checkout, "scripts/lib/studio_paths.py")
     assert python.returncode != 0 and "CHANNELS.md" in python.stderr
+    # Dot-source bản sao trong `checkout`, không phải cây thật: brand-paths.ps1 lấy gốc repo từ
+    # vị trí của chính nó, và cây thật đã cài embedded thì chọn `<repo>/workspaces`, không hỏi OpcOS.
+    runner = checkout / "scripts/runners/brand-paths.ps1"
+    runner.parent.mkdir()
+    shutil.copyfile(ROOT / "scripts/runners/brand-paths.ps1", runner)
+    # Mốc để Get-StudioRepo nhận `checkout` là gốc repo.
+    shutil.copyfile(ROOT / "scripts/pipeline/campaign_cfg.py", checkout / "scripts/pipeline/campaign_cfg.py")
     probe = tmp_path / "probe.ps1"
     probe.write_text(
         "$ErrorActionPreference = 'Stop'\n"
-        f". '{ROOT / 'scripts/runners/brand-paths.ps1'}'\nGet-StationRoot\n",
+        f". '{runner}'\nGet-StationRoot\n",
         encoding="utf-8-sig",
     )
     result = powershell(probe)
