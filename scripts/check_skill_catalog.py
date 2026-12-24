@@ -174,9 +174,9 @@ def validate_catalog(root: Path, catalog: dict) -> list[str]:
                     else:
                         if name != item_id:
                             errors.append(f"{item_id}: frontmatter name mismatch")
-                        expected = (root / ".agents" / "skills" / item_id / "SKILL.md").resolve()
+                        expected = (root / "skills" / item_id / "SKILL.md").resolve()
                         if path != expected:
-                            errors.append(f"{item_id}: path must be .agents/skills/<id>/SKILL.md")
+                            errors.append(f"{item_id}: path must be skills/<id>/SKILL.md")
                         if description is None or len(description) > 600:
                             errors.append(f"{item_id}: description missing or over 600 characters")
                         max_lines, max_bytes = (160, 10240) if item_id == "marketing-routing" else (120, 8192)
@@ -249,7 +249,7 @@ def validate_catalog(root: Path, catalog: dict) -> list[str]:
                     if not _list_of_strings(entry.get(field)):
                         errors.append(f"{item_id}: {field} must be a list of non-empty strings")
 
-    skills_root = _inside(root, ".agents/skills")
+    skills_root = _inside(root, "skills")
     if skills_root is None or not skills_root.is_dir():
         errors.append("skill inventory directory missing or escapes repository")
     else:
@@ -278,12 +278,12 @@ def validate_catalog(root: Path, catalog: dict) -> list[str]:
                 raise CatalogError(f"cannot inspect skill inventory file: {exc}") from exc
             skill_attributes = getattr(skill_info, "st_file_attributes", 0)
             if skill_file.is_symlink() or skill_attributes & 0x400:
-                errors.append(f"skill inventory file redirects: .agents/skills/{folder.name}/SKILL.md")
+                errors.append(f"skill inventory file redirects: skills/{folder.name}/SKILL.md")
                 continue
             if not skill_file.is_file():
                 continue
             if folder.name not in catalog_skill_ids:
-                errors.append(f".agents/skills/{folder.name}/SKILL.md is missing from catalog")
+                errors.append(f"skills/{folder.name}/SKILL.md is missing from catalog")
 
     for item_id, supports in graph.items():
         for supported in supports:

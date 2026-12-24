@@ -18,7 +18,7 @@
     "approval-gates",
     "multi-channel"
   ],
-  "skills": "./.agents/skills/",
+  "skills": "./skills/",
   "interface": {
     "displayName": "Agent Marketing Team",
     "shortDescription": "Multi-channel campaigns with human approval gates",

@@ -23,7 +23,7 @@ Tạo video **deep-dive** cho repo GitHub trending hôm nay, theo Top Story ản
 2. **Tạo storyboard** từ README thật. Giữ năm cảnh: mở với lý do chọn repo, ba chương giải thích
    chức năng, giá trị và cách áp dụng với agent, rồi kết với bài tập hoặc bước thử. Phân biệt ví dụ
    đề xuất với tính năng thực tế. Viết lời Full/Short riêng, số viết kiểu đọc được.
-   Theo [brief ảnh phải](../../../scripts/runners/news_image_right_brief.md): mỗi cảnh có file ảnh
+   Theo [brief ảnh phải](../../scripts/runners/news_image_right_brief.md): mỗi cảnh có file ảnh
    riêng đã kiểm và 2–4 bước có icon. Ưu tiên ảnh giao diện, demo hoặc kết quả chạy cụ thể.
 3. **Kiểm và dựng** trong thư mục số thử. Chuẩn bị `<ngày>-top.json` cùng assets và bản chụp
    cấu hình thương hiệu của chiến dịch. Chạy cổng trước khi dựng:

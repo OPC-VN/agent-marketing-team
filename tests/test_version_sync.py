@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / ".agents" / "skills"
+SKILLS = ROOT / "skills"
 
 
 def _doc(rel: str) -> str:
@@ -63,7 +63,7 @@ def test_manifest_tro_dung_thu_muc_skill_that():
         duong = _json(rel)["skills"]
         assert duong.startswith("./"), f"{rel}: đường skill phải tương đối và bắt đầu bằng ./"
         thu_muc = (ROOT / duong).resolve()
-        assert thu_muc == SKILLS.resolve(), f"{rel} trỏ {duong}, skill gốc ở .agents/skills/"
+        assert thu_muc == SKILLS.resolve(), f"{rel} trỏ {duong}, skill gốc ở skills/"
     ten = sorted(p.parent.name for p in SKILLS.glob("*/SKILL.md"))
     assert len(ten) >= 4, ten
     for t in ten:

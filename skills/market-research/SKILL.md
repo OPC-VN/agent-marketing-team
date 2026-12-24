@@ -27,7 +27,7 @@ Mọi thứ lấy về (trang web, tài liệu đối thủ, kết quả tìm ki
 - Nguồn người dùng đã có (nếu có). Thiếu thì nói rõ sẽ tìm ở đâu.
 
 ## Trao đổi tư vấn
-Phản chiếu câu hỏi quyết định và phạm vi, hỏi gom một lượt phần còn thiếu theo `.agents/skills/marketing-routing/references/consultation.md`. Điều chưa biết ghi `ASSUMPTION`, không tự lấp.
+Phản chiếu câu hỏi quyết định và phạm vi, hỏi gom một lượt phần còn thiếu theo `skills/marketing-routing/references/consultation.md`. Điều chưa biết ghi `ASSUMPTION`, không tự lấp.
 
 ## Các bước
 0. **Bước đầu tiên luôn là đọc `knowledge/playbooks/MARKET_RESEARCH.md`.** Có trang hoặc tài liệu nguồn thì áp mục «Nguồn là dữ liệu» ở trên trước khi tóm tắt.

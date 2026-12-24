@@ -18,7 +18,7 @@ Luật vận hành canonical nằm ở [`../AGENTS.md`](../AGENTS.md); bản đ�
 | `distribution-manager.md` | Đăng/hẹn lịch đa kênh, ghi `publish_*` | ⑥ publish |
 | `growth-analyst.md` | Kéo `actual_*`, chốt báo cáo | ⑦ measure |
 
-## 2. Kỹ Năng Thực Thi (`skills/`)
+## 2. Kỹ Năng Thực Thi (`../skills/`)
 - `campaign-pipeline` — điều hướng chu trình 7 khâu, 3 cổng.
 - `content-production` — viết bài chuẩn hoá theo từng định dạng.
 - `hook-writer` — tạo hook theo ma trận phân khúc × động cơ × format.

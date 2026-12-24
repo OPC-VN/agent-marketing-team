@@ -46,4 +46,4 @@ Thiết kế hệ thống chỉ số đo lường (KPI), kế hoạch gắn th�
 ## Tài liệu tham khảo
 - Sổ tay chi tiết: `knowledge/playbooks/MEASUREMENT_PLAYBOOK.md`
 - Quy trình đo lường khâu 7: `workflows/07_measure.md`
-- Hợp đồng tư vấn: `.agents/skills/marketing-routing/references/consultation.md`
+- Hợp đồng tư vấn: `skills/marketing-routing/references/consultation.md`

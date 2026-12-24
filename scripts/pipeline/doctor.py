@@ -869,28 +869,15 @@ HOSTS = ("claude", "codex", "antigravity")
 
 def kham_host(so: So, tram: Path):
     repo = SP.repo_root()
-    goc = (repo / ".agents" / "skills") if repo else None
+    goc = (repo / "skills") if repo else None
     if not goc or not goc.is_dir():
-        so.nhac("không thấy .agents/skills trong bản clone — ứng dụng AI sẽ không có skill nào")
+        so.nhac("không thấy skills/ trong bản clone — ứng dụng AI sẽ không có skill nào")
         return
     ten = sorted(p.parent.name for p in goc.glob("*/SKILL.md"))
-    so.ghi(f"skill: {len(ten)} skill gốc ở .agents/skills ({', '.join(ten)})")
-    sinh = repo / "scripts" / "build_host_adapters.py"
-    if sinh.is_file():
-        try:
-            r = subprocess.run([sys.executable, str(sinh), "--check"], capture_output=True,
-                               text=True, encoding="utf-8", errors="replace", timeout=60)
-        except (OSError, subprocess.SubprocessError) as e:
-            so.chua_kiem(f"adapter Claude: không chạy được bộ kiểm ({e.__class__.__name__})")
-        else:
-            if r.returncode == 0:
-                so.ghi("adapter Claude: .claude/skills khớp skill gốc")
-            else:
-                so.nhac("adapter Claude lệch skill gốc — chạy `python scripts/build_host_adapters.py`"
-                        " rồi xem diff: " + " · ".join((r.stdout or r.stderr).split("\n")[:3]))
+    so.ghi(f"skill: {len(ten)} skill ở skills/ ({', '.join(ten)})")
     for h in HOSTS:
-        so.chua_kiem(f"host {h}: chưa kiểm việc nạp skill — mở phiên MỚI của {h} tại thư mục "
-                     f"repo và hỏi danh sách skill; doctor không mở ứng dụng AI")
+        so.chua_kiem(f"host {h}: chưa kiểm việc nạp skill — cài plugin của repo cho {h}, mở phiên "
+                     f"MỚI rồi hỏi danh sách skill; doctor không mở ứng dụng AI")
 
 
 KHAM_THEM.append(kham_host)

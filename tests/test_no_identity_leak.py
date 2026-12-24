@@ -404,7 +404,7 @@ KHOA_CUNG = ("ten-mien", "handle", "ten-nguoi", "pixel",
 # Vùng MÁY: phần repo mà người clone đem đi chạy. Ở đây cấm thêm cả tên tổ chức và tên
 # kênh thật — chúng không phải secret, nhưng để trong máy thì khuôn hỏng: người khác
 # xuất bản dưới thương hiệu của chủ repo mà không hề biết.
-VUNG_MAY = ("scripts/", "templates/", "fixtures/", "examples/", ".agents/", "tests/")
+VUNG_MAY = ("scripts/", "templates/", "fixtures/", "examples/", ".agents/", "skills/", "tests/")
 
 # (đường file, khoá) → số lần được phép. Mỗi dòng phải có LÝ DO.
 MIEN_TRU = {
@@ -432,7 +432,7 @@ MIEN_TRU = {
     (".agents/roles/content-strategist.md", "to-chuc"): 1,
     (".agents/roles/creative-producer.md", "to-chuc"): 1,
     (".agents/roles/qa-reviewer.md", "to-chuc"): 1,
-    (".agents/skills/hook-writer/SKILL.md", "to-chuc"): 1,
+    ("skills/hook-writer/SKILL.md", "to-chuc"): 1,
 }
 
 

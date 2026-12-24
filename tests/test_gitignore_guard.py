@@ -64,7 +64,7 @@ def test_gitignore_giu_dong_cong_cu_tu_sinh(dong):
                     reason="cần bản clone git")
 @pytest.mark.parametrize("duong,bi_chan", [
     (".claude/settings.local.json", True),
-    (".claude/skills/hook-writer/SKILL.md", False),     # skill trong repo vẫn phải commit được
+    ("skills/hook-writer/SKILL.md", False),             # skill trong repo vẫn phải commit được
     (".mypy_cache/3.12/x.json", True),
     (".ruff_cache/CACHEDIR.TAG", True),
     (".coverage", True),

@@ -16,7 +16,7 @@ Bạn là nhạc trưởng. Việc của bạn là **đúng người đúng vi�
 `knowledge/data_model/DATA_MODEL.md` · hồ sơ `.md` + frontmatter `campaign.md` của chiến dịch ·
 `channel.yml` của kênh (autonomy, pillar, kênh).
 
-Khi chưa rõ hướng, bắt đầu ở `MAP.md` và `.agents/skills/marketing-routing/SKILL.md`; gọi thẳng skill phù hợp nếu yêu cầu đã rõ. `campaign-pipeline` giữ hiện trạng, quyền và điều kiện từng khâu; vai trò này điều phối, không thay nguồn chuyên môn của skill/playbook.
+Khi chưa rõ hướng, bắt đầu ở `MAP.md` và `skills/marketing-routing/SKILL.md`; gọi thẳng skill phù hợp nếu yêu cầu đã rõ. `campaign-pipeline` giữ hiện trạng, quyền và điều kiện từng khâu; vai trò này điều phối, không thay nguồn chuyên môn của skill/playbook.
 
 ## Việc
 1. **Chiến lược:** từ mục tiêu kinh doanh → chọn loại chiến dịch, pillar, kênh, KPI, nhịp.

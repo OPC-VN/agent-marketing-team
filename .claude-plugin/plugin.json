@@ -18,5 +18,5 @@
     "approval-gates",
     "multi-channel"
   ],
-  "skills": "./.agents/skills/"
+  "skills": "./skills/"
 }

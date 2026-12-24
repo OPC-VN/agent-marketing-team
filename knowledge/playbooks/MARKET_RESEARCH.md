@@ -51,7 +51,7 @@ Kết thúc bằng một câu: chiến dịch của ta nên làm khác ở đâu
 Không có chế độ thẩm định nhà đầu tư hay quỹ trong sổ tay này.
 
 ## 5. Khuôn đầu ra
-Dùng xương «Đầu ra tư vấn» ở `.agents/skills/marketing-routing/references/consultation.md` (mục tiêu và đối tượng · nguồn, dữ kiện, xung đột, khoảng trống · khuyến nghị/lựa chọn kèm ASSUMPTION · điều kiện cho bước sau · ranh giới trạng thái), rồi thêm mục cuối:
+Dùng xương «Đầu ra tư vấn» ở `skills/marketing-routing/references/consultation.md` (mục tiêu và đối tượng · nguồn, dữ kiện, xung đột, khoảng trống · khuyến nghị/lựa chọn kèm ASSUMPTION · điều kiện cho bước sau · ranh giới trạng thái), rồi thêm mục cuối:
 
 **Hàm ý cho chiến dịch** — kết quả này đổi gì ở định vị, trụ nội dung, kênh hoặc thông điệp; nếu không đổi gì thì nói «không đổi» và vì sao.
 

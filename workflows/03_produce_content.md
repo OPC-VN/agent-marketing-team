@@ -4,7 +4,7 @@
 |---|---|
 | **Vai trò chính** | `content-producer` (hỗ trợ bởi `seo-specialist`, skills: `hook-writer`, `thread-writer`) |
 | **Đầu vào (Input)** | Dòng trong bảng Content có `status = approved` và ô `g1` có ngày |
-| **Công cụ (Tools)** | Markdown editor · `.agents/skills/hook-writer/` · `register_publish.py init` |
+| **Công cụ (Tools)** | Markdown editor · `skills/hook-writer/` · `register_publish.py init` |
 | **Đầu ra (Output)** | `<thư mục bài>/content.md` + các phần tử `posts[]` trong `publish.json` |
 
 ---

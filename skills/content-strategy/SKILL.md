@@ -47,4 +47,4 @@ Thiết kế danh mục đề tài, cụm chủ đề (Pillar & Spoke) và hư�
 ## Tài liệu tham khảo
 - Chi tiết phương pháp: `knowledge/playbooks/CONTENT_STRATEGY.md`
 - Mẫu ma trận: `templates/CONTENT_PRIORITY_TEMPLATE.md`
-- Hợp đồng tư vấn: `.agents/skills/marketing-routing/references/consultation.md`
+- Hợp đồng tư vấn: `skills/marketing-routing/references/consultation.md`
