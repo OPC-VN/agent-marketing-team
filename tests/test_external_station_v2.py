@@ -128,7 +128,10 @@ def shell_station(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     drive, tail = os.path.splitdrive(home)
-    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "COMSPEC", "OS", "PATHEXT") if k in os.environ}
+    # PSModuleAnalysisCachePath: máy CI Windows đặt chỗ lưu đệm dò module bằng biến này. Nhà giả không
+    # có AppData\Local, nên bỏ biến thì mọi lượt PowerShell đều dò lại module và lượt đầu quá 30 giây.
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "COMSPEC", "OS", "PATHEXT",
+                                      "PSModuleAnalysisCachePath") if k in os.environ}
     env.update(PATH=str(Path(sys.executable).parent), USERPROFILE=str(home), HOME=str(home),
                HOMEDRIVE=drive, HOMEPATH=tail, TEMP=str(tmp_path), TMP=str(tmp_path),
                TEST_REGISTRY_LOG=str(tmp_path / "registry.txt"),
