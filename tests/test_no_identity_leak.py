@@ -410,7 +410,7 @@ VUNG_MAY = ("scripts/", "templates/", "fixtures/", "examples/", ".agents/", "ski
 MIEN_TRU = {
     # Ghi công tác giả + định tuyến review trên GitHub: đúng chức năng của hai file này.
     ("LICENSE", "ten-nguoi"): 1,
-    (".github/CODEOWNERS", "handle"): 8,
+    (".github/CODEOWNERS", "handle"): 9,   # SPR-252: thêm dòng /skills/ cùng người duyệt
     # Trang giới thiệu repo: dòng tên tác giả.
     ("docs/index.html", "ten-nguoi"): 1,
     # Ghi công tác giả + URL repo trong manifest phát hành: host (Claude, Codex) hiển thị
