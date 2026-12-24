@@ -27,15 +27,16 @@ agent đọc file này và làm lần lượt từ mục 0 đến mục 10. Wind
 
 ## 1. Nhận diện host đang chạy
 
-| Bạn đang chạy trong | Skill nằm ở | Ghi chú |
+| Bạn đang chạy trong | Skill nạp bằng | Ghi chú |
 |---|---|---|
-| Claude Code (terminal, IDE hoặc tab Code của ứng dụng Claude) | `.claude/skills/` (adapter trỏ về `.agents/skills/`) | [hướng dẫn](hosts/claude/README.md) |
-| Codex (CLI hoặc ứng dụng desktop) | `.agents/skills/` | [hướng dẫn](hosts/codex/README.md) |
-| Google Antigravity | `.agents/skills/` | [hướng dẫn](hosts/antigravity/README.md) |
-| Claude Desktop, tab chat | — | **Không hỗ trợ**: tab chat không chạy lệnh và không nạp skill của repo ([vì sao](hosts/claude-desktop/README.md)) |
+| Claude Code (terminal, IDE hoặc tab Code của ứng dụng Claude) | plugin của repo (mục 8) | [hướng dẫn](hosts/claude/README.md) |
+| Codex (CLI hoặc ứng dụng desktop) | plugin của repo (mục 8) | [hướng dẫn](hosts/codex/README.md) |
+| Google Antigravity | OpcOS cài hộ, hoặc agent đọc thẳng `skills/` (mục 8) | [hướng dẫn](hosts/antigravity/README.md) |
+| Claude Desktop, tab chat | — | **Không hỗ trợ**: tab chat không chạy lệnh và không nạp được engine ([vì sao](hosts/claude-desktop/README.md)) |
 
-Repo này **không** đăng ký MCP và **không** ghi vào cấu hình toàn máy của host: host đọc skill ngay
-trong thư mục repo khi bạn mở thư mục đó. Không chắc mình là host nào thì hỏi người dùng đúng một câu.
+Skill chỉ nằm ở `skills/`. **Mở thư mục repo thôi thì host chưa thấy skill**: phải cài plugin. Repo
+không đăng ký MCP và bộ cài không ghi vào cấu hình toàn máy của host; riêng lệnh cài plugin có ghi
+vào đó, nên hỏi người dùng trước khi chạy. Không chắc mình là host nào thì hỏi người dùng đúng một câu.
 
 **Phiên không có công cụ chạy lệnh:** nói thẳng rằng bạn không chạy được lệnh, đề nghị người dùng
 mở Claude Code, Codex hoặc Antigravity rồi dán lại prompt.
@@ -200,12 +201,34 @@ macOS: `.venv/bin/python scripts/pipeline/doctor.py`. Chép nguyên văn mọi d
 | "giọng/video: chưa bật" | năng lực thêm chưa cài | bình thường — viết bài và đăng vẫn chạy |
 | `samples: PASS` | bài mẫu offline chấm lại đúng kết quả kỳ vọng | — (lệch thì dòng `nhắc samples: WARN`, xem [samples/README.md](samples/README.md)) |
 
-## 8. Khởi động lại host và xác nhận skill
+## 8. Cài plugin và xác nhận skill
 
-Phiên đang chạy có thể chưa thấy skill của repo. Hướng dẫn người dùng mở **phiên mới** của host tại
-**thư mục repo**, rồi hỏi: *"Liệt kê skill của repo này."* Phải thấy đủ 14 skill (`ls .agents/skills`), gồm `campaign-pipeline`,
+Hỏi người dùng trước (lệnh ghi vào cấu hình plugin của host), rồi chạy đúng cặp lệnh của host đang dùng.
+
+Claude Code:
+
+```sh
+claude plugin marketplace add OPC-VN/agent-marketing-team
+claude plugin install agent-marketing-team@agent-marketing-team
+```
+
+Codex:
+
+```sh
+codex plugin marketplace add OPC-VN/agent-marketing-team
+codex plugin add agent-marketing-team@agent-marketing-team
+```
+
+Antigravity: máy có OpcOS thì cài qua đường của OpcOS. Không có OpcOS thì không cài plugin: bảo agent
+đọc thẳng `skills/<tên>/SKILL.md` trong repo và ghi rõ host đó chưa tự nạp skill.
+
+Cài từ địa chỉ GitHub như trên, **không** trỏ marketplace vào thư mục đang dùng: thư mục đó chứa
+`.env`, `.venv/` và có thể cả trạm nội dung, host có thể chép hết vào cache.
+
+Cài xong, mở **phiên mới** của host tại **thư mục repo** (để script chạy từ bản clone), rồi hỏi:
+*"Liệt kê skill của plugin agent-marketing-team."* Phải thấy đủ 14 skill, gồm `campaign-pipeline`,
 `content-production`, `market-research`, `hook-writer`, `thread-writer`. Thiếu thì bảo agent mở trực tiếp
-`.agents/skills/campaign-pipeline/SKILL.md` và ghi rõ host đó chưa tự nạp skill.
+`skills/campaign-pipeline/SKILL.md` và ghi rõ host đó chưa nạp được plugin.
 
 ## 9. Xác minh bằng trạm mẫu (offline)
 
@@ -241,7 +264,7 @@ tên job khi chưa khai kênh/chiến dịch — đó là kết quả đúng c�
 - Doctor (mã thoát <n>):
   <dán nguyên văn từng dòng>
 - Trạm mẫu: <dòng cuối của check_tree>
-- Việc bạn cần làm tiếp: <mở phiên mới của host tại thư mục repo, kiểm 14 skill; tạo kênh đầu tiên>
+- Việc bạn cần làm tiếp: <cài plugin (mục 8) nếu chưa, mở phiên mới của host tại thư mục repo, kiểm 14 skill; tạo kênh đầu tiên>
 - Gỡ khi cần: powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -DryRun
 ```
 
@@ -250,6 +273,11 @@ tên job khi chưa khai kênh/chiến dịch — đó là kết quả đúng c�
 - **Cập nhật:** `.\.venv\Scripts\python scripts\pipeline\studio.py update` — `git pull --ff-only`;
   checkout có file đã sửa chưa commit thì dừng trước khi kéo, **không** tự stash/reset/xoá gì.
   Đừng xoá thư mục repo để cài lại: ở chế độ `embedded` nội dung nằm trong đó.
+- **Cập nhật plugin:** `git pull` không đổi bản plugin trong cache của host. Claude Code:
+  `claude plugin marketplace update agent-marketing-team` rồi
+  `claude plugin update agent-marketing-team@agent-marketing-team`. Codex:
+  `codex plugin remove agent-marketing-team@agent-marketing-team` rồi
+  `codex plugin add agent-marketing-team@agent-marketing-team`. Xong thì mở phiên mới.
 - **Gỡ:** `uninstall.ps1 -DryRun` (xem trước) rồi `uninstall.ps1` (macOS: `./uninstall.sh`). Chỉ gỡ
   `studio.local.json` và hook pre-commit của bộ cài; **giữ** trạm, `.env` và repo.
 - **Nâng cấp từ bản cũ (plugin `auto-marketing`):** bản cũ trùng việc với 14 skill của repo

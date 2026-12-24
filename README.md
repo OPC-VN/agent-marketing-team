@@ -17,6 +17,8 @@ An engine that runs multi-channel marketing campaigns with several AI agents whi
 
 Open Claude Code, Codex or Google Antigravity and paste the request below. The agent reads [INSTALL.md](INSTALL.md), checks the machine, **asks before** installing software or choosing where content lives, then installs, checks and reports each step.
 
+Skills live in `skills/` and load through the plugin ([INSTALL.md](INSTALL.md), section 8): opening the repository folder alone does not give your AI app the skills.
+
 ```text
 Install agent-marketing-team on this machine for the AI app you are running in.
 Single source: https://github.com/OPC-VN/agent-marketing-team

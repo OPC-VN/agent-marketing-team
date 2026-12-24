@@ -1,7 +1,7 @@
 {
   "name": "agent-marketing-team",
-  "version": "3.4.2",
-  "description": "Multi-channel marketing campaign engine: fourteen skills (campaign pipeline, content production, strategy, research, conversion, hooks, threads and more), seven-stage workflow with three human approval gates. Skills and scripts run from this repository; campaign content lives in a station outside git (workspaces/ by default).",
+  "version": "3.5.0",
+  "description": "Multi-channel marketing campaign engine: fourteen skills (campaign pipeline, content production, strategy, research, conversion, hooks, threads and more), seven-stage workflow with three human approval gates. Skills load through the plugin and scripts run from a checkout of this repository; campaign content lives in a station outside git (workspaces/ by default).",
   "author": {
     "name": "Nguyễn Quang Đức",
     "email": "ducnguyen.ams@gmail.com",

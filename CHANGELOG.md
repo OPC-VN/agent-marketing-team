@@ -3,6 +3,16 @@
 Mỗi mục là một phiên bản. Mục đầu luôn là số trong `pyproject.toml`
 (`tests/test_version_sync.py` giữ điều này). Phiên bản chưa gắn tag ghi rõ "chưa phát hành".
 
+## 3.5.0 — chưa phát hành
+
+Ngày 2026-12-24.
+
+- **Phải cài plugin mới thấy skill.** 14 skill dời từ `.agents/skills/` về `skills/`; bỏ 14 lối vào ở
+  `.claude/skills/` cùng bộ sinh của chúng. Mở thư mục repo thôi thì Claude Code, Codex, Antigravity
+  không còn tự thấy skill. Cách cài: `INSTALL.md` mục 8.
+- Tên, mô tả và nội dung nghiệp vụ của skill giữ nguyên, chỉ đổi đường dẫn.
+- `doctor` đếm skill ở `skills/`, không còn kiểm lối vào cho Claude.
+
 ## 3.4.2 — chưa phát hành
 
 Ngày 2026-12-21.

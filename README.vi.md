@@ -15,6 +15,8 @@ Engine điều hành và tự động hóa chiến dịch marketing đa kênh to
 
 ## Cài đặt — nhờ AI cài giúp
 
+Skill nằm ở `skills/` và nạp qua plugin ([INSTALL.md](INSTALL.md) mục 8): chỉ mở thư mục repo thì ứng dụng AI chưa có skill.
+
 Mở Claude Code, Codex hoặc Google Antigravity rồi dán nguyên văn yêu cầu dưới đây. Agent đọc
 [hướng dẫn cài dành cho agent](INSTALL.md), kiểm tra máy, **hỏi bạn trước** khi cài thêm phần mềm
 và trước khi chọn chỗ đặt nội dung, rồi cài, kiểm tra và báo lại từng bước.
@@ -157,9 +159,9 @@ agent-marketing-team/
 ├── SECURITY.md                # Chính sách bảo mật token và dữ liệu
 ├── install.ps1 · install.sh   # Dựng trạm: hỏi 1 câu rồi in ra ba lệnh tiếp theo
 ├── uninstall.ps1 · uninstall.sh  # Gỡ phần bộ cài tạo; GIỮ trạm và .env
-├── .agents/                   # Tầng quản trị Agent (Roles, Skills gốc, Checklists, Prompts)
-├── .claude/skills/            # Adapter skill cho Claude Code — sinh bằng scripts/build_host_adapters.py
-├── .claude-plugin/ · .codex-plugin/  # Manifest plugin, trỏ .agents/skills/
+├── skills/                    # 14 skill — thư mục skill DUY NHẤT, nạp qua plugin
+├── .agents/                   # Tầng quản trị Agent (Roles, Checklists, Prompts, danh mục skill)
+├── .claude-plugin/ · .codex-plugin/  # Manifest plugin, trỏ skills/
 ├── hosts/                     # Hướng dẫn từng ứng dụng AI (Claude Code, Codex, Antigravity)
 ├── .github/workflows/         # CI: pytest trên windows-latest + macos-latest
 ├── scripts/

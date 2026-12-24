@@ -31,7 +31,7 @@ không đo được từ đây. Trang này giải thích những trường hợp
 | `nhắc .env đang mở cho người khác đọc` | quyền file quá rộng (macOS/Linux) | `chmod 600 .env` |
 | `nhắc samples: WARN — lệch kỳ vọng ở …` | bài mẫu bị sửa, hoặc luật cổng đổi mà chưa cập nhật kỳ vọng | `git status samples/`; đổi luật cổng thì cập nhật `samples/gates-expected.json` cùng commit ([samples/README.md](../samples/README.md)) |
 | `NOT_CHECKED samples` | bản cài không kèm `samples/` | không bắt buộc |
-| `NOT_CHECKED host …` | doctor không mở ứng dụng AI | mở phiên **mới** của host tại thư mục repo, hỏi danh sách skill |
+| `NOT_CHECKED host …` | doctor không mở ứng dụng AI | cài plugin (INSTALL.md mục 8), mở phiên **mới** của host tại thư mục repo, hỏi danh sách skill |
 | "giọng/video: chưa bật" | năng lực thêm chưa cài | bình thường — viết bài và đăng vẫn chạy |
 
 ## Lịch chạy trên macOS (launchd)
