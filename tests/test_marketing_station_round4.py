@@ -9,6 +9,7 @@ from test_marketing_station_review import (
     CHANNELS, LEGACY_ENV, ROOT, dat_opcos_gia, fake_campaign, kho_kenh, powershell, python_script,
 )
 from test_opcos_station import checkout
+from test_run_args import _gon
 
 
 @pytest.mark.parametrize("decoy", [False, True])
@@ -76,7 +77,8 @@ def test_default_opcos_runner_requires_channel_registry(checkout, tmp_path, monk
     output = result.stdout + result.stderr
     assert result.returncode != 0, output
     assert "CHANNELS.md" in output
-    assert "Co du lieu cu o noi khac? Dung --station" in output
+    # PowerShell 7 ngắt dòng lỗi dài theo độ rộng cửa sổ (macOS trên CI): so bằng `_gon`, vẫn đòi đủ câu.
+    assert _gon("Co du lieu cu o noi khac? Dung --station") in _gon(output), output
     assert python.returncode == 3
 
 
