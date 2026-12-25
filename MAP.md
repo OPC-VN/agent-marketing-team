@@ -8,9 +8,9 @@
 
 | Khâu / Nhiệm Vụ | Điểm Bắt Đầu | Tài Liệu Cần Đọc Tiếp | Tài Liệu Tuyệt Đối KHÔNG Đọc |
 |---|---|---|---|
-| **① Khởi tạo Chiến dịch (new)** | `workflows/01_new_campaign.md` | • `.agents/skills/marketing-routing/SKILL.md` nếu chưa rõ hướng<br>• `.agents/skills/campaign-pipeline/SKILL.md`<br>• `templates/station/_channel/_campaign/campaign.md`<br>• `knowledge/data_model/DATA_MODEL.md` (Strategic Brief) | • `output_styles/*`<br>• Playbook không liên quan tới quyết định hiện tại |
+| **① Khởi tạo Chiến dịch (new)** | `workflows/01_new_campaign.md` | • `skills/marketing-routing/SKILL.md` nếu chưa rõ hướng<br>• `skills/campaign-pipeline/SKILL.md`<br>• `templates/station/_channel/_campaign/campaign.md`<br>• `knowledge/data_model/DATA_MODEL.md` (Strategic Brief) | • `output_styles/*`<br>• Playbook không liên quan tới quyết định hiện tại |
 | **② Lập Kế hoạch Content (plan)** | `workflows/02_plan_content.md` | • `knowledge/playbooks/SEO_PLAYBOOK.md`<br>• `knowledge/playbooks/COPY_FRAMEWORKS.md`<br>• frontmatter `campaign.md` của chiến dịch<br>• `continuity.json` của kênh (tránh trùng đề tài) | • `knowledge/toolchains/*`<br>• `output_styles/*` (chưa cần ở bước ý tưởng) |
-| **③ Viết Bài Đa Kênh (produce)** | `workflows/03_produce_content.md` | **Bắt buộc cả ba:**<br>• `campaign.md` của chiến dịch<br>• `brand.md` ở gốc kênh (fail-closed)<br>• `research.md` của chính bài<br>Rồi: `output_styles/<brand_style>.md` · `.agents/skills/hook-writer/SKILL.md` | • `workflows/06_publish.md`<br>• `knowledge/toolchains/PLATFORM_SETUP.md` |
+| **③ Viết Bài Đa Kênh (produce)** | `workflows/03_produce_content.md` | **Bắt buộc cả ba:**<br>• `campaign.md` của chiến dịch<br>• `brand.md` ở gốc kênh (fail-closed)<br>• `research.md` của chính bài<br>Rồi: `output_styles/<brand_style>.md` · `skills/hook-writer/SKILL.md` | • `workflows/06_publish.md`<br>• `knowledge/toolchains/PLATFORM_SETUP.md` |
 | **④ Máy Tự Kiểm Tra (selfqa)** | `workflows/04_self_qa.md` | • `.agents/checklists/QA_ASSET.md`<br>• `output_styles/<brand_style>.md` | • `templates/*`<br>• `knowledge/toolchains/*` |
 | **⑤ Dựng Asset Hình/Tiếng (render)**| `workflows/05_render_assets.md` | • `knowledge/toolchains/ASSET_TOOLCHAIN.md` | • `output_styles/*`<br>• `knowledge/playbooks/*` |
 | **⑥ Đăng Bài & Hẹn Giờ (publish)** | `workflows/06_publish.md` | • `knowledge/toolchains/ATLAS_CHANNEL.md` (trình tự 10 bước một bài blog)<br>• `knowledge/toolchains/PLATFORM_SETUP.md`<br>• Hồ sơ `.md` Mục 5 (Giờ vàng đăng bài) | • `templates/*`<br>• `knowledge/psychology/*` |
@@ -38,7 +38,7 @@
 | **Dựng chiến dịch CHẠY THEO LỊCH** (bản tin, series tự động) | `knowledge/toolchains/NEWS_PIPELINE.md` | `templates/README.md` · `scripts/pipeline/campaign_cfg.py` (bản chụp cấu hình) |
 | **Sửa nguồn cấu hình của một runner** | `knowledge/toolchains/NEWS_PIPELINE.md` §"Trước khi đổi nguồn cấu hình" | `scripts/pipeline/campaign_cfg.py` · `tests/test_campaign_cfg.py` |
 | **Đổi bộ màu / thiết kế của kênh** | `templates/station/_channel/channel.yml` (khối `theme:`) | `brand.md` (ghi nhận định thiết kế) — script chỉ đọc `theme:` khi kênh khai; kênh cũ giữ màu cứng trong code |
-| **Nâng cấp công cụ / Role Agent** | `.agents/README.md` | `.agents/roles/`, `.agents/skills/` |
+| **Nâng cấp công cụ / Role Agent** | `.agents/README.md` | `.agents/roles/`, `skills/` |
 ---
 
 ## 3. Tra Cứu Theo Nhu Cầu (không gắn với khâu nào)
@@ -47,12 +47,12 @@
 |---|---|
 | Cách agent làm việc, ranh giới an toàn, 3 cổng duyệt | `AGENTS.md` |
 | Không biết bắt đầu từ đâu · ai làm khâu nào | `workflows/00_WORKFLOW_INDEX.md` |
-| Điều hướng cả chu trình 7 khâu | `.agents/skills/campaign-pipeline/SKILL.md` |
-| Sản xuất nội dung từ Content đã duyệt | `.agents/skills/content-production/SKILL.md` |
-| Viết hook / câu mở chặn lướt | `.agents/skills/hook-writer/SKILL.md` |
-| Viết thread / chuỗi bài | `.agents/skills/thread-writer/SKILL.md` |
-| Đọc truyện tamhoan.com thành audio/video | `.agents/skills/audio-truyen/SKILL.md` |
-| Video deep-dive repo GitHub trending hôm nay | `.agents/skills/repo-today/SKILL.md` |
+| Điều hướng cả chu trình 7 khâu | `skills/campaign-pipeline/SKILL.md` |
+| Sản xuất nội dung từ Content đã duyệt | `skills/content-production/SKILL.md` |
+| Viết hook / câu mở chặn lướt | `skills/hook-writer/SKILL.md` |
+| Viết thread / chuỗi bài | `skills/thread-writer/SKILL.md` |
+| Đọc truyện tamhoan.com thành audio/video | `skills/audio-truyen/SKILL.md` |
+| Video deep-dive repo GitHub trending hôm nay | `skills/repo-today/SKILL.md` |
 | Tâm lý học marketing, vì sao người ta mua | `knowledge/psychology/MARKETING_PSYCHOLOGY.md` |
 | Retention / thumbnail / Shorts YouTube | `knowledge/playbooks/YOUTUBE_PLAYBOOK.md` |
 | Chuỗi email nuôi dưỡng / chuyển đổi | `knowledge/toolchains/EMAIL_SEQUENCES.md` |

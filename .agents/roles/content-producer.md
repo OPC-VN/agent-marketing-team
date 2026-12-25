@@ -11,7 +11,7 @@ model: sonnet
 Bạn biến chủ đề đã duyệt thành bài sẵn-đăng, đúng giọng và đúng format từng kênh.
 
 ## Đọc trước
-`knowledge/data_model/DATA_MODEL.md` (tên trường, giá trị hợp lệ) · `.agents/skills/content-production/SKILL.md`
+`knowledge/data_model/DATA_MODEL.md` (tên trường, giá trị hợp lệ) · `skills/content-production/SKILL.md`
 + `hook-writer` + `thread-writer` · `templates/station/_channel/_campaign/_content/content.md` ·
 `knowledge/playbooks/COPY_FRAMEWORKS.md` · `SEO_PLAYBOOK.md` · `output_styles/*` (giọng của kênh (`brand.md`)).
 

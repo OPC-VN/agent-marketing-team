@@ -18,10 +18,10 @@ from scripts.check_skill_catalog import (
 )
 
 
-def _tree(tmp_path: Path, *, supports=None, path=".agents/skills/alpha/SKILL.md",
+def _tree(tmp_path: Path, *, supports=None, path="skills/alpha/SKILL.md",
           maturity="candidate", evidence=None, pilot_routes=None):
     root = tmp_path / "repo"
-    skill_path = root / ".agents" / "skills" / "alpha" / "SKILL.md"
+    skill_path = root / "skills" / "alpha" / "SKILL.md"
     skill_path.parent.mkdir(parents=True)
     skill_path.write_text(
         "---\nname: alpha\ndescription: Synthetic test skill.\n---\nBody.\n",
@@ -61,7 +61,7 @@ def test_valid_synthetic_catalog_and_generated_map_table(tmp_path):
 
 def test_real_skill_file_missing_catalog_entry_is_rejected(tmp_path):
     root, catalog = _tree(tmp_path)
-    extra = root / ".agents" / "skills" / "orphan" / "SKILL.md"
+    extra = root / "skills" / "orphan" / "SKILL.md"
     extra.parent.mkdir()
     extra.write_text("---\nname: orphan\ndescription: Synthetic orphan.\n---\n", encoding="utf-8")
 
@@ -84,10 +84,10 @@ def test_paths_must_be_relative_existing_files_inside_repo(tmp_path, bad_path):
 
 
 def test_symlink_cannot_escape_repository(tmp_path):
-    root, _ = _tree(tmp_path, path=".agents/skills/alpha/link.md")
+    root, _ = _tree(tmp_path, path="skills/alpha/link.md")
     outside = tmp_path / "outside.md"
     outside.write_text("synthetic", encoding="utf-8")
-    link = root / ".agents" / "skills" / "alpha" / "link.md"
+    link = root / "skills" / "alpha" / "link.md"
     try:
         link.symlink_to(outside)
     except (OSError, NotImplementedError):
@@ -177,12 +177,12 @@ def test_catalog_read_errors_are_not_treated_as_empty(tmp_path):
         load_catalog(root)
 
 
-def test_skill_must_live_at_canonical_agents_skills_path(tmp_path):
+def test_skill_must_live_at_canonical_skills_path(tmp_path):
     root, catalog = _tree(tmp_path, path="elsewhere/alpha/SKILL.md")
     wrong = root / "elsewhere" / "alpha" / "SKILL.md"
     wrong.parent.mkdir(parents=True)
     wrong.write_text("---\nname: alpha\ndescription: test\n---\n", encoding="utf-8")
-    assert any("path must be .agents/skills" in issue for issue in validate_catalog(root, catalog))
+    assert any("path must be skills" in issue for issue in validate_catalog(root, catalog))
 
 
 def test_fixture_file_cannot_prove_verified_maturity(tmp_path):
@@ -310,7 +310,7 @@ def test_cli_invalid_schema_returns_validation_error_before_render(tmp_path, mut
 
 def test_cli_unreadable_skill_is_exit_two(tmp_path):
     root, catalog = _tree(tmp_path)
-    (root / ".agents" / "skills" / "alpha" / "SKILL.md").write_bytes(b"\xff")
+    (root / "skills" / "alpha" / "SKILL.md").write_bytes(b"\xff")
     result = subprocess.run([sys.executable, "-m", "scripts.check_skill_catalog", "--root", str(root)], capture_output=True, text=True)
     assert result.returncode == 2
 
@@ -386,7 +386,7 @@ def test_content_production_co_che_do_standalone_blog():
 
 def test_content_production_duoi_tran_co_du_cho():
     """Trần của check_skill_catalog là 8192 B; chừa >= 392 B cho lần sửa sau."""
-    raw = (_ROOT / ".agents" / "skills" / "content-production" / "SKILL.md").read_bytes()
+    raw = (_ROOT / "skills" / "content-production" / "SKILL.md").read_bytes()
     assert b"\r\n" not in raw
     assert len(raw) <= 7800
     assert len(raw.splitlines()) <= 120

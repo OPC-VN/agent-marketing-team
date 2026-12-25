@@ -7,8 +7,8 @@ description: >
 
 # Campaign Pipeline — hợp đồng 7 khâu
 
-> Mô hình dữ liệu đầy đủ: [`knowledge/data_model/DATA_MODEL.md`](../../../knowledge/data_model/DATA_MODEL.md).
-> Thứ tự + điều kiện từng khâu: [`workflows/00_WORKFLOW_INDEX.md`](../../../workflows/00_WORKFLOW_INDEX.md).
+> Mô hình dữ liệu đầy đủ: [`knowledge/data_model/DATA_MODEL.md`](../../knowledge/data_model/DATA_MODEL.md).
+> Thứ tự + điều kiện từng khâu: [`workflows/00_WORKFLOW_INDEX.md`](../../workflows/00_WORKFLOW_INDEX.md).
 > Skill này là bản rút gọn để chạy nhanh — có gì mâu thuẫn thì **hai file kia thắng**.
 
 ## Nguyên tắc lõi
@@ -72,7 +72,7 @@ sẵn có — BRIEF trước, rồi từng khối `## post:<post_format>`. `regi
 
 ### ④ `selfqa` — máy tự kiểm
 **Vào:** Post `agent_status = completed`.
-**Làm:** chạy `../../checklists/QA_ASSET.md`. Kiểm: đúng giọng · không lộ tên tool nội bộ ·
+**Làm:** chạy `../../.agents/checklists/QA_ASSET.md`. Kiểm: đúng giọng · không lộ tên tool nội bộ ·
 hashtag đúng giới hạn kênh · không còn `[KIỂM CHỨNG]` mở · claim có trong `key_sources` ·
 Facebook không markdown literal.
 **Ra:** `quality_check` + `agent_status` (do `register_publish qa` đặt từ `gates.json`).
@@ -85,7 +85,7 @@ Không xoá feedback cũ.
 
 ### ⑤ `render` — hình & tiếng
 **Vào:** Post `review_status = approved`, theo cờ `Content.audio/video/short`.
-**Làm:** theo [`knowledge/toolchains/ASSET_TOOLCHAIN.md`](../../../knowledge/toolchains/ASSET_TOOLCHAIN.md) —
+**Làm:** theo [`knowledge/toolchains/ASSET_TOOLCHAIN.md`](../../knowledge/toolchains/ASSET_TOOLCHAIN.md) —
 HyperFrames render, OmniVoice lồng tiếng. Cờ `no` thì không dựng. Short **luôn hỏi xác nhận**.
 Lời đọc (podcast, voiceover) viết theo skill `voice-routing`: chuẩn hoá từ nước ngoài và gắn marker sắc thái của giọng (tên lấy từ manifest, đa dạng sắc thái đến từ marker, không đổi giọng giữa bài).
 **Ra:** file trong `folder_path`, `post_status = approved`.

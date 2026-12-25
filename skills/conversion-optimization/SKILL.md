@@ -43,4 +43,4 @@ Chẩn đoán trang đích, trang bán hàng và luồng chuyển đổi nhằm 
 
 ## Tài liệu tham khảo
 - Sổ tay chi tiết: `knowledge/playbooks/CRO_PLAYBOOK.md`
-- Hợp đồng tư vấn: `.agents/skills/marketing-routing/references/consultation.md`
+- Hợp đồng tư vấn: `skills/marketing-routing/references/consultation.md`

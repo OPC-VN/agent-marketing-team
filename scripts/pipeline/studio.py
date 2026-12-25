@@ -117,7 +117,7 @@ def update() -> dict:
 #   .env                chép từ .env.example rồi BẠN điền   → GIỮ (cấu hình của bạn)
 #   trạm                workspaces/ hoặc thư mục ngoài      → GIỮ (nội dung của bạn)
 #
-# Xoá nội dung không bao giờ là một phần của gỡ công cụ. Skill và adapter host là file
+# Xoá nội dung không bao giờ là một phần của gỡ công cụ. Skill và manifest plugin là file
 # được git theo dõi trong repo — gỡ chúng là xoá repo, việc đó người dùng tự làm.
 
 DAU_HOOK = "Hook pre-commit của chế độ cài `embedded`"

@@ -41,7 +41,7 @@ canonical: true
 
 ## 2. Bản Đồ Ngữ Cảnh & Thứ Tự Đọc (Context Navigation)
 
-> 📍 **Tra cứu nhanh tại [MAP.md](MAP.md) trước khi thực hiện bất kỳ nhiệm vụ nào.** Khi chưa rõ năng lực phù hợp, dùng `.agents/skills/marketing-routing/SKILL.md`; nếu người dùng gọi rõ skill phù hợp thì đi thẳng theo phần catalog liên quan. Agent tuyệt đối không đọc toàn bộ kho tri thức một lúc.
+> 📍 **Tra cứu nhanh tại [MAP.md](MAP.md) trước khi thực hiện bất kỳ nhiệm vụ nào.** Khi chưa rõ năng lực phù hợp, dùng `skills/marketing-routing/SKILL.md`; nếu người dùng gọi rõ skill phù hợp thì đi thẳng theo phần catalog liên quan. Agent tuyệt đối không đọc toàn bộ kho tri thức một lúc.
 
 ### Ba nguồn tài liệu cốt lõi:
 1. [`knowledge/data_model/DATA_MODEL.md`](knowledge/data_model/DATA_MODEL.md) — Định nghĩa chi tiết 75 trường dữ liệu và ràng buộc.

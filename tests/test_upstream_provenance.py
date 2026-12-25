@@ -22,21 +22,22 @@ PUBLIC_INVENTORY = json.loads(
 # vào danh sách legacy để né yêu cầu provenance per-file.
 LEGACY_FILE_BASE = {
     "coreyhaines31/marketingskills": {
-        ".agents/skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c",
+        "skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c",
         "knowledge/playbooks/COPY_FRAMEWORKS.md": "6272697999f9030405ccf5fd26510acf135444e2932ad4ea1a5231e9a8040b77",
         "knowledge/playbooks/SEO_PLAYBOOK.md": "06c8c9b892d89c0c5f3df5d8ba501fa779e5a1b655adce26fc576050a2519409",
         "knowledge/psychology/MARKETING_PSYCHOLOGY.md": "d9f6824a825070dca096f74c606d24e0299d60aebe1d8f8ae9e3b52fc9d3a311",
         "knowledge/toolchains/EMAIL_SEQUENCES.md": "ed1b55496909290b1ffb8b6135c65a28446e0094303ec4a5959c3173c89b0829",
     },
     "blacktwist/social-media-skills": {
-        ".agents/skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c",
-        ".agents/skills/thread-writer/SKILL.md": "5c2914d5e121560322cb3268b881d86af011ee3ec24bfcef15cce591feb7c52f",
+        "skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c",
+        "skills/thread-writer/SKILL.md": "5c2914d5e121560322cb3268b881d86af011ee3ec24bfcef15cce591feb7c52f",
     },
     "zubair-trabzada/ai-marketing-claude": {
         "knowledge/playbooks/COPY_FRAMEWORKS.md": "6272697999f9030405ccf5fd26510acf135444e2932ad4ea1a5231e9a8040b77",
     },
     "AgriciDaniel/claude-youtube": {
-        "knowledge/playbooks/YOUTUBE_PLAYBOOK.md": "bfcf40613196268c20b015767a4c67ba764324b37100aa8cf050e6a3eb05b0a8",
+        # SPR-252: băm đổi vì một đường skill trong file đổi sang skills/; nội dung khác giữ nguyên.
+        "knowledge/playbooks/YOUTUBE_PLAYBOOK.md": "ad8c5c14487a325f3c0a5323c9eaa6ee97afed65ba38f0e9cec6b5ec7fc94b28",
     },
 }
 
@@ -71,7 +72,7 @@ PINNED_SOURCE = {
     },
 }
 
-_ALLOWLIST = (".agents/skills", "knowledge", "templates", "output_styles")
+_ALLOWLIST = ("skills", ".agents", "knowledge", "templates", "output_styles")
 _SKIP_PARTS = {".tmp", ".cache", "cache", "vendor", "vendors", "node_modules", "__pycache__", ".pytest_cache"}
 _CLAIM_LINE = re.compile(r"^\s*>?\s*(?:chưng cất từ|distilled from|adapted from)\b[^\n]*", re.I)
 _REPO = re.compile(r"(?:từ:?|from|\+|·|của)\s+`([\w.-]+/[\w.-]+)`", re.I)
@@ -110,7 +111,7 @@ def _safe_repo_path(root: Path, relative: object) -> Path | None:
 
 
 def _working_tree_inventory(root: Path) -> list[str]:
-    """Tracked và untracked không ignored, giới hạn trong bốn vùng được giao."""
+    """Tracked và untracked không ignored, giới hạn trong năm vùng được giao."""
     result = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *_ALLOWLIST],
         cwd=root,
@@ -344,7 +345,7 @@ def _fixture_repo(tmp_path: Path) -> tuple[Path, dict]:
 def _minimal_synthetic_repo(root: Path) -> Path:
     root.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    (root / ".agents" / "skills").mkdir(parents=True)
+    (root / "skills").mkdir(parents=True)
     return root
 
 
@@ -359,12 +360,12 @@ def test_inventory_refuses_symlink_before_reading_outside_synthetic_repo(tmp_pat
     root = _minimal_synthetic_repo(tmp_path / "repo")
     outside = tmp_path / "outside.md"
     outside.write_text("> Distilled from `example/source`.\n", encoding="utf-8")
-    link = root / ".agents" / "skills" / "escape.md"
+    link = root / "skills" / "escape.md"
     try:
         link.symlink_to(outside)
     except (OSError, NotImplementedError):
         pytest.skip("symlink creation unavailable on this host")
-    subprocess.run(["git", "add", ".agents/skills/escape.md"], cwd=root, check=True)
+    subprocess.run(["git", "add", "skills/escape.md"], cwd=root, check=True)
 
     original = Path.read_text
 
@@ -400,7 +401,7 @@ def test_ledger_traversal_is_reported_without_reading_outside_synthetic_repo(tmp
     assert any("unsafe repository path" in error for error in errors)
 
 
-def _add_new_distill(root: Path, sources: dict, rel: str = ".agents/skills/new-research/SKILL.md") -> None:
+def _add_new_distill(root: Path, sources: dict, rel: str = "skills/new-research/SKILL.md") -> None:
     repo = "coreyhaines31/marketingskills"
     upstream_path = "skills/customer-research/SKILL.md"
     body = (
@@ -423,24 +424,24 @@ def _add_new_distill(root: Path, sources: dict, rel: str = ".agents/skills/new-r
 def test_legacy_null_va_untracked_distill_co_metadata_pinned_hop_le(tmp_path: Path):
     root, sources = _fixture_repo(tmp_path)
     _add_new_distill(root, sources)
-    assert ".agents/skills/new-research/SKILL.md" in _working_tree_inventory(root)
+    assert "skills/new-research/SKILL.md" in _working_tree_inventory(root)
     _assert_no_provenance_errors(root)
 
 
 def test_claim_khong_bi_bo_khi_repo_name_trung_local_path(tmp_path: Path):
     root, _ = _fixture_repo(tmp_path)
-    claim = root / ".agents/skills/unlisted/SKILL.md"
+    claim = root / "skills/unlisted/SKILL.md"
     claim.parent.mkdir(parents=True, exist_ok=True)
     claim.write_text("> Chưng cất từ: `unlisted/repo`.\n", encoding="utf-8")
     (root / "unlisted/repo").mkdir(parents=True)
-    assert "unlisted/repo" in _source_claims(root)[".agents/skills/unlisted/SKILL.md"]
+    assert "unlisted/repo" in _source_claims(root)["skills/unlisted/SKILL.md"]
     assert any("thiếu hash ledger" in error for error in _provenance_errors(root, PUBLIC_INVENTORY))
 
 
 def test_untracked_distill_thieu_hash_ledger_bi_loi(tmp_path: Path):
     root, sources = _fixture_repo(tmp_path)
     _add_new_distill(root, sources)
-    del sources["coreyhaines31/marketingskills"]["files"][".agents/skills/new-research/SKILL.md"]
+    del sources["coreyhaines31/marketingskills"]["files"]["skills/new-research/SKILL.md"]
     (root / "upstream.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")
     assert any("thiếu hash ledger" in error for error in _provenance_errors(root, PUBLIC_INVENTORY))
 
@@ -448,18 +449,18 @@ def test_untracked_distill_thieu_hash_ledger_bi_loi(tmp_path: Path):
 def test_untracked_distill_thieu_metadata_bi_loi(tmp_path: Path):
     root, sources = _fixture_repo(tmp_path)
     _add_new_distill(root, sources)
-    del sources["coreyhaines31/marketingskills"]["file_provenance"][".agents/skills/new-research/SKILL.md"]
+    del sources["coreyhaines31/marketingskills"]["file_provenance"]["skills/new-research/SKILL.md"]
     (root / "upstream.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")
     assert any("thiếu file_provenance" in error for error in _provenance_errors(root, PUBLIC_INVENTORY))
 
 
 def test_ignored_temp_khong_vao_inventory(tmp_path: Path):
     root, _ = _fixture_repo(tmp_path)
-    ignored = root / ".agents/skills/cache/ignored.md"
+    ignored = root / "skills/cache/ignored.md"
     ignored.parent.mkdir(parents=True)
     ignored.write_text("> Chưng cất từ `unknown/private-source`.\n", encoding="utf-8")
-    (root / ".gitignore").write_text(".agents/skills/cache/\n", encoding="utf-8")
-    assert ".agents/skills/cache/ignored.md" not in _working_tree_inventory(root)
+    (root / ".gitignore").write_text("skills/cache/\n", encoding="utf-8")
+    assert "skills/cache/ignored.md" not in _working_tree_inventory(root)
     _assert_no_provenance_errors(root)
 
 
@@ -474,7 +475,7 @@ def test_ledger_thua_bi_loi(tmp_path: Path):
 def test_hash_LF_drifts_bi_loi(tmp_path: Path):
     root, sources = _fixture_repo(tmp_path)
     _add_new_distill(root, sources)
-    target = root / ".agents/skills/new-research/SKILL.md"
+    target = root / "skills/new-research/SKILL.md"
     target.write_text(target.read_text(encoding="utf-8") + "Thêm một dòng.\n", encoding="utf-8")
     assert any("đã đổi so với hash LF" in error for error in _provenance_errors(root, PUBLIC_INVENTORY))
 
@@ -482,7 +483,7 @@ def test_hash_LF_drifts_bi_loi(tmp_path: Path):
 def test_khong_the_gan_file_moi_thanh_legacy_de_ne_provenance(tmp_path: Path):
     root, sources = _fixture_repo(tmp_path)
     _add_new_distill(root, sources)
-    del sources["coreyhaines31/marketingskills"]["file_provenance"][".agents/skills/new-research/SKILL.md"]
+    del sources["coreyhaines31/marketingskills"]["file_provenance"]["skills/new-research/SKILL.md"]
     (root / "upstream.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")
     errors = _provenance_errors(root, PUBLIC_INVENTORY)
     assert any("thiếu file_provenance" in error for error in errors)
@@ -545,7 +546,7 @@ def test_legacy_hash_update_without_pinned_metadata_fails(tmp_path: Path):
 
 def test_hash_legacy_frozen_tu_BASE_khong_duoc_them_gia(tmp_path: Path):
     root, sources = _fixture_repo(tmp_path)
-    sources["coreyhaines31/marketingskills"]["files"][".agents/skills/hook-writer/SKILL.md"] = "0" * 64
+    sources["coreyhaines31/marketingskills"]["files"]["skills/hook-writer/SKILL.md"] = "0" * 64
     (root / "upstream.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")
     assert any("legacy chưa rà lại" in error and "hash LF của BASE" in error
                for error in _provenance_errors(root, PUBLIC_INVENTORY))
@@ -569,7 +570,7 @@ def test_doi_dong_thoi_source_inventory_va_file_ref_van_truot(tmp_path: Path):
     changed_fixture["source"]["commit_verified"] = True
     changed_fixture["source"]["file_hashes_verified"] = True
     sources["coreyhaines31/marketingskills"]["file_provenance"][
-        ".agents/skills/new-research/SKILL.md"
+        "skills/new-research/SKILL.md"
     ]["upstream_ref"] = forged_commit
     (root / "upstream.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")
     assert any(
@@ -601,7 +602,7 @@ def test_metadata_phai_khop_source_inventory_pinned(tmp_path: Path, field: str, 
     root, sources = _fixture_repo(tmp_path)
     _add_new_distill(root, sources)
     provenance = sources["coreyhaines31/marketingskills"]["file_provenance"][
-        ".agents/skills/new-research/SKILL.md"
+        "skills/new-research/SKILL.md"
     ]
     provenance[field] = value
     (root / "upstream.json").write_text(json.dumps({"sources": sources}), encoding="utf-8")

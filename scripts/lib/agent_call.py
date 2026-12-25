@@ -289,7 +289,7 @@ def build_chain(engine, model, cfg, fallback=None) -> list[tuple[str, str]]:
 # ── Skill: tìm và nhúng ─────────────────────────────────────────────────────────────
 
 def skill_roots(cfg: dict) -> list[Path]:
-    """Gốc để tìm skill: cấu hình trạm trước, rồi `<repo>/.agents/skills` làm đường lùi."""
+    """Gốc để tìm skill: cấu hình trạm trước, rồi `<repo>/skills` làm đường lùi."""
     goc = []
     for r in cfg.get("skill_roots") or []:
         p = Path(str(r)).expanduser()
@@ -297,7 +297,7 @@ def skill_roots(cfg: dict) -> list[Path]:
             goc.append(p)
     repo = SP.repo_root()
     if repo:
-        cua_repo = repo / ".agents" / "skills"
+        cua_repo = repo / "skills"
         if cua_repo.is_dir() and cua_repo not in goc:
             goc.append(cua_repo)
     return goc

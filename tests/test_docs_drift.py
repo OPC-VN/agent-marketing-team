@@ -346,6 +346,16 @@ def test_moi_cho_ghi_file_deu_ep_xuong_dong_LF():
     assert not thieu, "ghi file mà không ép newline='\n': " + ", ".join(thieu)
 
 
+# CHANGELOG chỉ được thêm: mục cũ vẫn nhắc file đã gỡ. Miễn đúng từng cặp, không miễn cả file.
+DA_GO_TRONG_LICH_SU = {("CHANGELOG.md", "scripts/build_host_adapters.py")}  # gỡ ở 3.5.0
+# `skills/…` còn là đường trong repo KHÁC (nguồn chưng cất, plugin khác). Miễn đúng từng cặp.
+DUONG_REPO_NGOAI = {
+    ("knowledge/psychology/MARKETING_PSYCHOLOGY.md", "skills/marketing-psychology"),
+    ("skills/content-production/references/source-depth.md",
+     "skills/02-cowriter/references/05-source-attribution.md"),
+}
+
+
 def test_tai_lieu_KHONG_tro_vao_file_ma():
     """README từng trỏ vào `schema/` và workflows trỏ vào `scripts/workbook/new_campaign.py`
     — cả hai đã bị xoá từ lâu. Đó là cách tài liệu chết: không sai một chữ nào, chỉ là chỗ
@@ -355,15 +365,17 @@ def test_tai_lieu_KHONG_tro_vao_file_ma():
     """
     import re
     MAU = re.compile(r"`((?:scripts|templates|knowledge|workflows|output_styles|tests|"
-                     r"\.agents|examples|docs|schema)/[A-Za-z0-9_./-]*)`")
+                     r"\.agents|skills|examples|docs|schema)/[A-Za-z0-9_./-]*)`")
     failed = []
     for f in list(ROOT.glob("*.md")) + list(ROOT.glob("workflows/*.md")) \
             + list(ROOT.glob(".agents/**/*.md")) + list(ROOT.glob("knowledge/**/*.md")) \
-            + list(ROOT.glob("examples/*.md")):
+            + list(ROOT.glob("skills/**/*.md")) + list(ROOT.glob("examples/*.md")):
         for m in MAU.finditer(f.read_text(encoding="utf-8")):
             d = m.group(1)
             if "<" in d or "*" in d or d.endswith("/"):
                 continue          # mẫu có chỗ trống, hoặc chỉ là thư mục — bỏ qua
+            if (f.relative_to(ROOT).as_posix(), d) in DA_GO_TRONG_LICH_SU | DUONG_REPO_NGOAI:
+                continue
             if not (ROOT / d).exists():
                 failed.append(f"{f.relative_to(ROOT)} → {d}")
     assert not failed, "tài liệu trỏ vào file không tồn tại:\n  " + "\n  ".join(failed)
@@ -434,7 +446,8 @@ def test_tai_lieu_KHONG_khai_trang_thai_ma_code_khong_sinh():
 
     sai = []
     for f in list(ROOT.glob("workflows/*.md")) + list(ROOT.glob(".agents/**/*.md")) \
-            + list(ROOT.glob("knowledge/**/*.md")) + [ROOT / "AGENTS.md"]:
+            + list(ROOT.glob("knowledge/**/*.md")) + list(ROOT.glob("skills/**/*.md")) \
+            + [ROOT / "AGENTS.md"]:
         t = f.read_text(encoding="utf-8")
         for g in da_bo:
             if g in t:

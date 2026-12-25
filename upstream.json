@@ -14,7 +14,7 @@
         "knowledge/playbooks/SEO_PLAYBOOK.md": "06c8c9b892d89c0c5f3df5d8ba501fa779e5a1b655adce26fc576050a2519409",
         "knowledge/psychology/MARKETING_PSYCHOLOGY.md": "d9f6824a825070dca096f74c606d24e0299d60aebe1d8f8ae9e3b52fc9d3a311",
         "knowledge/toolchains/EMAIL_SEQUENCES.md": "ed1b55496909290b1ffb8b6135c65a28446e0094303ec4a5959c3173c89b0829",
-        ".agents/skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c"
+        "skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c"
       }
     },
     "blacktwist/social-media-skills": {
@@ -26,8 +26,8 @@
       "upstream_ref_note": "không ghi lại lúc chưng cất",
       "file_provenance": {},
       "files": {
-        ".agents/skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c",
-        ".agents/skills/thread-writer/SKILL.md": "5c2914d5e121560322cb3268b881d86af011ee3ec24bfcef15cce591feb7c52f"
+        "skills/hook-writer/SKILL.md": "2e94d857c2930f01d8e9ac2e6b3c4501cf1cf22b1dd8c1b2d164dadb4df7b11c",
+        "skills/thread-writer/SKILL.md": "5c2914d5e121560322cb3268b881d86af011ee3ec24bfcef15cce591feb7c52f"
       }
     },
     "zubair-trabzada/ai-marketing-claude": {
@@ -51,7 +51,7 @@
       "upstream_ref_note": "không ghi lại lúc chưng cất",
       "file_provenance": {},
       "files": {
-        "knowledge/playbooks/YOUTUBE_PLAYBOOK.md": "bfcf40613196268c20b015767a4c67ba764324b37100aa8cf050e6a3eb05b0a8"
+        "knowledge/playbooks/YOUTUBE_PLAYBOOK.md": "ad8c5c14487a325f3c0a5323c9eaa6ee97afed65ba38f0e9cec6b5ec7fc94b28"
       }
     }
   },
@@ -87,7 +87,7 @@
         "knowledge/playbooks/BRAND_VOICE.md",
         "knowledge/playbooks/SEO_TECHNICAL.md",
         "knowledge/playbooks/MARKET_RESEARCH.md",
-        ".agents/skills/market-research/SKILL.md",
+        "skills/market-research/SKILL.md",
         ".agents/roles/seo-specialist.md",
         "knowledge/toolchains/ATLAS_CHANNEL.md"
       ],

@@ -43,4 +43,4 @@ description: Package services, courses, or solutions into compelling offer stack
 ## Tài liệu tham khảo
 - Sổ tay chi tiết: `knowledge/playbooks/OFFER_DESIGN.md`
 - Mẫu brief: `templates/OFFER_BRIEF_TEMPLATE.md`
-- Hợp đồng tư vấn: `.agents/skills/marketing-routing/references/consultation.md`
+- Hợp đồng tư vấn: `skills/marketing-routing/references/consultation.md`

@@ -44,4 +44,4 @@ Trích xuất insight khách hàng có căn cứ từ dữ liệu thực tế (r
 ## Tài liệu tham khảo
 - Chi tiết phương pháp: `knowledge/playbooks/CUSTOMER_RESEARCH.md`
 - Mẫu báo cáo: `templates/CUSTOMER_RESEARCH_TEMPLATE.md`
-- Hợp đồng tư vấn: `.agents/skills/marketing-routing/references/consultation.md`
+- Hợp đồng tư vấn: `skills/marketing-routing/references/consultation.md`

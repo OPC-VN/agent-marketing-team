@@ -1,6 +1,6 @@
 {
   "name": "agent-marketing-team",
-  "description": "Multi-channel marketing campaign engine with human approval gates; skills run from the repository.",
+  "description": "Multi-channel marketing campaign engine with human approval gates; skills load through this plugin.",
   "owner": {
     "name": "Nguyễn Quang Đức",
     "email": "ducnguyen.ams@gmail.com",
@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "agent-marketing-team",
-      "description": "Multi-channel marketing campaign engine with human approval gates; skills run from the repository.",
-      "version": "3.4.2",
+      "description": "Multi-channel marketing campaign engine with human approval gates; skills load through this plugin.",
+      "version": "3.5.0",
       "source": "./",
       "license": "MIT"
     }

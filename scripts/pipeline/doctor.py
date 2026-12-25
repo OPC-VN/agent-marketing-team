@@ -32,7 +32,7 @@ bước thật sự cần tới chúng.
 
 Bản này khám ba phần: **F17** (hai chế độ cài), **hai trạm năng lực** của hợp đồng ba
 trạm — trạm giọng `agent-voice-studio`, trạm video `agent-video-studio` — và **thư mục
-`<trạm>/engine`** (cuối file), và **skill cho ứng dụng AI** (skill gốc + adapter Claude;
+`<trạm>/engine`** (cuối file), và **skill cho ứng dụng AI** (skill ở `skills/`;
 việc host nạp skill là `NOT_CHECKED`). Các phần sau nối vào qua `KHAM_THEM`, một danh sách,
 để thêm mục không phải sửa lại luồng.
 """
@@ -861,36 +861,22 @@ KHAM_THEM.append(kham_agy_model)
 
 # ══ Skill cho các ứng dụng AI (host) ═══════════════════════════════════════════════════
 #
-# Đo được từ đây: skill gốc có mặt, adapter của Claude khớp skill gốc. KHÔNG đo được từ
-# đây: host có thật sự nạp skill hay không — việc đó chỉ thấy trong một phiên MỚI của host
-# mở tại thư mục repo. Nên phần đó là NOT_CHECKED, không phải xanh.
+# Đo được từ đây: skill có mặt ở `skills/`. KHÔNG đo được từ đây: host có thật sự nạp skill
+# hay không — việc đó chỉ thấy trong một phiên MỚI của host đã cài plugin. Nên phần đó là NOT_CHECKED, không phải xanh.
 HOSTS = ("claude", "codex", "antigravity")
 
 
 def kham_host(so: So, tram: Path):
     repo = SP.repo_root()
-    goc = (repo / ".agents" / "skills") if repo else None
+    goc = (repo / "skills") if repo else None
     if not goc or not goc.is_dir():
-        so.nhac("không thấy .agents/skills trong bản clone — ứng dụng AI sẽ không có skill nào")
+        so.nhac("không thấy skills/ trong bản clone — ứng dụng AI sẽ không có skill nào")
         return
     ten = sorted(p.parent.name for p in goc.glob("*/SKILL.md"))
-    so.ghi(f"skill: {len(ten)} skill gốc ở .agents/skills ({', '.join(ten)})")
-    sinh = repo / "scripts" / "build_host_adapters.py"
-    if sinh.is_file():
-        try:
-            r = subprocess.run([sys.executable, str(sinh), "--check"], capture_output=True,
-                               text=True, encoding="utf-8", errors="replace", timeout=60)
-        except (OSError, subprocess.SubprocessError) as e:
-            so.chua_kiem(f"adapter Claude: không chạy được bộ kiểm ({e.__class__.__name__})")
-        else:
-            if r.returncode == 0:
-                so.ghi("adapter Claude: .claude/skills khớp skill gốc")
-            else:
-                so.nhac("adapter Claude lệch skill gốc — chạy `python scripts/build_host_adapters.py`"
-                        " rồi xem diff: " + " · ".join((r.stdout or r.stderr).split("\n")[:3]))
+    so.ghi(f"skill: {len(ten)} skill ở skills/ ({', '.join(ten)})")
     for h in HOSTS:
-        so.chua_kiem(f"host {h}: chưa kiểm việc nạp skill — mở phiên MỚI của {h} tại thư mục "
-                     f"repo và hỏi danh sách skill; doctor không mở ứng dụng AI")
+        so.chua_kiem(f"host {h}: chưa kiểm việc nạp skill — cài plugin của repo cho {h}, mở phiên "
+                     f"MỚI rồi hỏi danh sách skill; doctor không mở ứng dụng AI")
 
 
 KHAM_THEM.append(kham_host)

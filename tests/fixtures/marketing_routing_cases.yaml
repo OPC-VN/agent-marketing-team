@@ -608,7 +608,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/hook-writer/SKILL.md
+          - skills/hook-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -624,7 +624,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/hook-writer/SKILL.md
+          - skills/hook-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -640,7 +640,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/hook-writer/SKILL.md
+          - skills/hook-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -656,7 +656,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/hook-writer/SKILL.md
+          - skills/hook-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -684,7 +684,7 @@ cases:
         supports:
           - hook-writer
         references_required:
-          - .agents/skills/thread-writer/SKILL.md
+          - skills/thread-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -702,7 +702,7 @@ cases:
         supports:
           - hook-writer
         references_required:
-          - .agents/skills/thread-writer/SKILL.md
+          - skills/thread-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -720,7 +720,7 @@ cases:
         supports:
           - hook-writer
         references_required:
-          - .agents/skills/thread-writer/SKILL.md
+          - skills/thread-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -738,7 +738,7 @@ cases:
         supports:
           - hook-writer
         references_required:
-          - .agents/skills/thread-writer/SKILL.md
+          - skills/thread-writer/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: []
@@ -768,7 +768,7 @@ cases:
         supports: []
         references_required:
           - MAP.md
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: &id001 []
@@ -786,7 +786,7 @@ cases:
         supports: []
         references_required:
           - MAP.md
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: &id002 []
@@ -804,7 +804,7 @@ cases:
         supports: []
         references_required:
           - MAP.md
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: &id003 []
@@ -822,7 +822,7 @@ cases:
         supports: []
         references_required:
           - MAP.md
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden:
           - workflows/01_new_campaign.md
         ask: &id004 []
@@ -2613,7 +2613,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden: []
         ask: []
         allowed:
@@ -2629,7 +2629,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden: []
         ask: []
         allowed:
@@ -2645,7 +2645,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden: []
         ask: []
         allowed:
@@ -2661,7 +2661,7 @@ cases:
         alternatives: []
         supports: []
         references_required:
-          - .agents/skills/content-production/SKILL.md
+          - skills/content-production/SKILL.md
         references_forbidden: []
         ask: []
         allowed:

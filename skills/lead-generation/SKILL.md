@@ -43,4 +43,4 @@ Thiết kế tài liệu thu hút khách hàng tiềm năng (Lead Magnet), trang
 ## Tài liệu tham khảo
 - Sổ tay chi tiết: `knowledge/playbooks/LEAD_GENERATION.md`
 - Mẫu kế hoạch: `templates/LEAD_MAGNET_TEMPLATE.md`
-- Hợp đồng tư vấn: `.agents/skills/marketing-routing/references/consultation.md`
+- Hợp đồng tư vấn: `skills/marketing-routing/references/consultation.md`

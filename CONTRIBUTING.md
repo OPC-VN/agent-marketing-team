@@ -8,7 +8,7 @@
    - Khai báo tại `.agents/roles/<role-name>.md`.
    - Định nghĩa rõ: Mục tiêu, Input, Output, Tools được dùng, và Khâu phụ trách trong 7 khâu.
 3. **Thêm Kỹ Năng (Skill):**
-   - Đặt trong `.agents/skills/<skill-name>/SKILL.md`.
+   - Đặt trong `skills/<skill-name>/SKILL.md`.
 4. **Sửa Đổi Mô Hình Dữ Liệu (Data Model):**
    - Mọi thay đổi trường dữ liệu phải bắt đầu từ `knowledge/data_model/DATA_MODEL.md`.
    - Rồi cập nhật `templates/station/_channel/_campaign/campaign.md` (bảng Content) và `COT_CONTENT`/`COT_POST` trong

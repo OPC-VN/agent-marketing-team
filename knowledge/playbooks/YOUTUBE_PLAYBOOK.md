@@ -67,6 +67,6 @@ người-dẫn giữ chân tốt hơn hẳn.
 - Kịch bản retention → viết ở khâu ③ produce, trong khối `## post:youtube_desc` (mục *Kịch bản đọc*). Thumbnail brief → khâu ⑤ render.
 
 ## Liên kết
-- Hook: `.agents/skills/hook-writer/SKILL.md` · `knowledge/playbooks/COPY_FRAMEWORKS.md`.
+- Hook: `skills/hook-writer/SKILL.md` · `knowledge/playbooks/COPY_FRAMEWORKS.md`.
 - Format đa kênh: `output_styles/multichannel-style.md`.
 - Kéo số liệu: `knowledge/toolchains/PLATFORM_SETUP.md`.

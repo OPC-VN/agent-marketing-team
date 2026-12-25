@@ -16,11 +16,11 @@ Phần chưng cất từ nguồn ngoài (giấy phép MIT, ghi công theo đúng
   Copyright (c) 2025 Corey Haines — MIT.
   knowledge/playbooks/COPY_FRAMEWORKS.md, knowledge/playbooks/SEO_PLAYBOOK.md,
   knowledge/psychology/MARKETING_PSYCHOLOGY.md, knowledge/toolchains/EMAIL_SEQUENCES.md,
-  .agents/skills/hook-writer/SKILL.md (phần hook system).
+  skills/hook-writer/SKILL.md (phần hook system).
 
 - blacktwist/social-media-skills (https://github.com/blacktwist/social-media-skills)
   Copyright (c) 2026 Social Media Skills Contributors — MIT.
-  .agents/skills/hook-writer/SKILL.md, .agents/skills/thread-writer/SKILL.md.
+  skills/hook-writer/SKILL.md, skills/thread-writer/SKILL.md.
 
 - zubair-trabzada/ai-marketing-claude (https://github.com/zubair-trabzada/ai-marketing-claude)
   Copyright (c) 2026 Zubair Trabzada — MIT.
@@ -46,7 +46,7 @@ Tham khảo thiết kế, không chép văn bản:
   MIT — Copyright (c) 2026 Affaan Mustafa. Tham khảo thiết kế của các skill brand-voice, seo,
   market-research và agent seo-specialist; viết lại bằng tiếng Việt, không chép đoạn. File mới
   tham khảo: knowledge/playbooks/BRAND_VOICE.md, knowledge/playbooks/SEO_TECHNICAL.md,
-  knowledge/playbooks/MARKET_RESEARCH.md, .agents/skills/market-research/SKILL.md,
+  knowledge/playbooks/MARKET_RESEARCH.md, skills/market-research/SKILL.md,
   .agents/roles/seo-specialist.md (phần thêm). Giấy phép MIT: dùng văn bản đầy đủ ở dưới.
 
 Giấy phép MIT của các nguồn trên (cùng một văn bản, khác dòng Copyright):
